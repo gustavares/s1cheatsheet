@@ -43,6 +43,9 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Unit tests
+        run: npm test
+
       - name: Build static site
         env:
           BASE_PATH: '/${{ github.event.repository.name }}'

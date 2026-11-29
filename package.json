@@ -7,6 +7,7 @@
 		"dev": "vite dev",
 		"build": "vite build",
 		"preview": "vite preview",
+		"test": "vitest run",
 		"prepare": "svelte-kit sync || echo ''",
 		"docs:sync": "node scripts/ingest-pdf.mjs --sync",
 		"docs:ingest": "node scripts/ingest-pdf.mjs",
@@ -37,7 +38,8 @@
 		"typescript": "^6.0.3",
 		"typescript-eslint": "^8.60.1",
 		"unpdf": "2.2.3",
-		"vite": "^8.3.0"
+		"vite": "^8.3.0",
+		"vitest": "^5.1.2"
 	},
 	"imports": {
 		"#lib": "./src/lib/index.js",

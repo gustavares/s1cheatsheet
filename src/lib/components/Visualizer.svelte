@@ -9,12 +9,19 @@
 	import { X } from '@lucide/svelte';
 	import { audioStore, MAX_DECIBELS, MIN_DECIBELS } from '#lib/stores/audio.svelte.js';
 	import {
-		findTrigger,
+		formatCents,
+		formatHz,
 		noteName,
 		PitchDetector,
-		resampleCycle,
 		type Pitch
 	} from '#lib/visualizer/dsp.js';
+	import {
+		autoGainTarget,
+		captureLive,
+		scopeWindow,
+		SignalWatch,
+		tooQuiet
+	} from '#lib/visualizer/scope.js';
 	import { vizStore, type VizView } from '#lib/stores/viz.svelte.js';
 	import {
 		createSpectrogramState,
@@ -33,9 +40,6 @@
 		{ id: 'spectrogram', label: 'Spectrogram' }
 	];
 	const CYCLE_OPTIONS = [1, 2, 4, 8];
-	const FREE_RUN_SECONDS = 0.02;
-	const QUIET_PEAK = 0.0015; // about −56 dBFS
-	const QUIET_AFTER_MS = 1500;
 
 	let canvas = $state<HTMLCanvasElement | null>(null);
 
@@ -46,7 +50,8 @@
 	let triggerText = $state('');
 	let gainText = $state('');
 	let levelText = $state('');
-	let quiet = $state(false);
+	let noSignal = $state(false);
+	let quietInput = $state(false);
 
 	const running = $derived(audioStore.status === 'running');
 	const retryable = $derived(
@@ -58,10 +63,11 @@
 	const canvasLabel = $derived(
 		`${viewLabel} of the audio input${note ? `, pitch ${note} ${frequency}` : ''}`
 	);
-
-	function formatHz(f: number): string {
-		return f >= 1000 ? `${(f / 1000).toFixed(2)} kHz` : `${f.toFixed(1)} Hz`;
-	}
+	const targetText = $derived(
+		vizStore.overlay
+			? `${vizStore.overlay.label} · ${noteName(vizStore.overlay.hz).name} ${formatHz(vizStore.overlay.hz)}`
+			: ''
+	);
 
 	$effect(() => {
 		const el = canvas;
@@ -97,9 +103,9 @@
 		let pitch: Pitch | null = null;
 		let frameNo = 0;
 		let gain = 1;
-		let quietSince = performance.now();
+		const signal = new SignalWatch(performance.now());
 		let lastReadout = 0;
-		let lastCyclePublish = 0;
+		let lastLivePublish = 0;
 		let raf = 0;
 
 		const frame = (now: number) => {
@@ -107,11 +113,11 @@
 			const scope = audioStore.scope;
 			const spectrum = audioStore.spectrum;
 			if (audioStore.status !== 'running' || !scope || !spectrum) {
+				if (vizStore.live) vizStore.live = null;
 				drawScope(surface, { samples: idle, start: 0, span: 4, gain: 1, cycles: 0 });
 				return;
 			}
 			const view = vizStore.view;
-			const cycles = vizStore.cycles;
 			const sampleRate = scope.context.sampleRate;
 			if (timeData?.length !== scope.fftSize) timeData = new Float32Array(scope.fftSize);
 			scope.getFloatTimeDomainData(timeData);
@@ -122,49 +128,27 @@
 				const v = Math.abs(timeData[i]);
 				if (v > peak) peak = v;
 			}
-			if (peak > QUIET_PEAK) quietSince = now;
+			signal.hear(now, peak, pitch !== null);
 
-			let shownCycles = 0;
-			let spanSeconds = 0;
-			let locked = false;
+			// The window the scope locks onto, in every view: the drills score it whatever is shown.
+			const shown = scopeWindow(timeData, sampleRate, pitch?.period ?? null, vizStore.cycles);
 			if (view === 'scope') {
-				const period = pitch?.period ?? null;
-				let span = Math.round(sampleRate * FREE_RUN_SECONDS);
-				if (period) {
-					const fit = Math.max(1, Math.floor((timeData.length - 2) / period) - 1);
-					shownCycles = Math.min(cycles, fit);
-					span = shownCycles * period;
-				}
-				const trigger = findTrigger(timeData, span, period);
-				locked = trigger.locked;
-				spanSeconds = span / sampleRate;
 				let segmentPeak = 0;
-				const end = Math.min(timeData.length, Math.ceil(trigger.start + span) + 1);
-				for (let i = Math.max(0, Math.floor(trigger.start)); i < end; i++) {
+				const end = Math.min(timeData.length, Math.ceil(shown.start + shown.span) + 1);
+				for (let i = Math.max(0, Math.floor(shown.start)); i < end; i++) {
 					const v = Math.abs(timeData[i]);
 					if (v > segmentPeak) segmentPeak = v;
 				}
-				const target = segmentPeak > 1e-4 ? Math.min(16, Math.max(1, 0.9 / segmentPeak)) : gain;
-				gain += (target - gain) * 0.12;
+				gain += (autoGainTarget(segmentPeak, gain) - gain) * 0.12;
+				const overlay = vizStore.overlay;
 				drawScope(surface, {
 					samples: timeData,
-					start: trigger.start,
-					span,
+					start: shown.start,
+					span: shown.span,
 					gain,
-					cycles: locked ? shownCycles : 0,
-					overlay: vizStore.overlay?.cycle ?? null
+					cycles: shown.cycles,
+					overlay: overlay ? { cycle: overlay.cycle, period: sampleRate / overlay.hz } : null
 				});
-				// Share the locked live cycle (for drill scores) ~10× per second.
-				if (now - lastCyclePublish > 100) {
-					lastCyclePublish = now;
-					if (locked && period) {
-						vizStore.liveCycle = resampleCycle(timeData, trigger.start, period);
-						vizStore.livePitch = sampleRate / period;
-					} else {
-						vizStore.liveCycle = null;
-						vizStore.livePitch = null;
-					}
-				}
 			} else {
 				spectrum.smoothingTimeConstant = view === 'spectrum' ? 0.6 : 0.25;
 				if (freqData?.length !== spectrum.frequencyBinCount) {
@@ -192,22 +176,29 @@
 				}
 			}
 
+			// Share the locked window (drill score and the "Your S-1" chart) ~10× per second.
+			if (now - lastLivePublish > 100) {
+				lastLivePublish = now;
+				vizStore.live = captureLive(timeData, shown, pitch, sampleRate);
+			}
+
 			if (now - lastReadout > 100) {
 				lastReadout = now;
 				if (pitch) {
 					const n = noteName(pitch.frequency);
 					note = n.name;
 					frequency = formatHz(pitch.frequency);
-					cents = `${n.cents >= 0 ? '+' : '−'}${Math.abs(n.cents)}¢`;
+					cents = formatCents(n.cents);
 				} else {
 					note = '';
 					frequency = '';
 					cents = '';
 				}
 				if (view === 'scope') {
-					triggerText = locked
-						? `Locked · ${shownCycles} ${shownCycles === 1 ? 'cycle' : 'cycles'} · ${(spanSeconds * 1000).toFixed(1)} ms`
-						: `Free-run · ${(spanSeconds * 1000).toFixed(0)} ms`;
+					const ms = (shown.span / sampleRate) * 1000;
+					triggerText = shown.locked
+						? `Locked · ${shown.cycles} ${shown.cycles === 1 ? 'cycle' : 'cycles'} · ${ms.toFixed(1)} ms`
+						: `Free-run · ${ms.toFixed(0)} ms`;
 					gainText = gain > 1.05 ? `×${gain.toFixed(1)}` : '';
 				}
 				levelText =
@@ -216,7 +207,9 @@
 								.toFixed(0)
 								.replace('-', '−')} dBFS peak`
 						: '−∞ dBFS';
-				quiet = now - quietSince > QUIET_AFTER_MS;
+				// Never "No signal" over a trace the scope is locked to; a quiet lock gets its own hint.
+				noSignal = !shown.locked && signal.silent(now);
+				quietInput = shown.locked && tooQuiet(peak);
 			}
 		};
 		raf = requestAnimationFrame(frame);
@@ -224,6 +217,7 @@
 		return () => {
 			cancelAnimationFrame(raf);
 			observer.disconnect();
+			vizStore.live = null;
 		};
 	});
 </script>
@@ -286,8 +280,7 @@
 			</div>
 			{#if vizStore.view === 'scope' && vizStore.overlay}
 				<div class="viz__readout viz__readout--target">
-					<span class="viz__target-swatch" aria-hidden="true"></span>Target: {vizStore.overlay
-						.label}
+					<span class="viz__target-swatch" aria-hidden="true"></span>Target: {targetText}
 				</div>
 			{/if}
 			{#if vizStore.view === 'scope'}
@@ -296,10 +289,15 @@
 					{#if gainText}<span class="viz__muted" title="Auto vertical gain">{gainText}</span>{/if}
 				</div>
 			{/if}
-			{#if quiet}
+			{#if noSignal}
 				<p class="viz__overlay viz__overlay--soft">
 					No signal. Play a note or start a pattern on the S-1 and turn up its VOLUME knob (USB
 					audio follows it unless USB Direct Out is set in the menu).
+				</p>
+			{:else if quietInput}
+				<p class="viz__overlay viz__overlay--soft">
+					Quiet input ({levelText}): even at ×16 the trace stays small. Turn up the S-1’s VOLUME
+					knob.
 				</p>
 			{/if}
 		{:else}

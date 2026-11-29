@@ -6,8 +6,8 @@
  *
  * Roland doesn't publish how CC values map to cutoff, envelope times, etc., so the curves below
  * are reasonable synth conventions, not measurements of the S-1. Drills compare harmonic levels
- * and loudness curves rather than knob positions, so the player matches the sound, and the
- * knob positions Reveal shows are approximate.
+ * (and check the note) or loudness curves rather than knob positions, so the player matches the
+ * sound, and the knob positions Reveal shows are approximate.
  */
 import { PitchDetector, envelopeOf, findTrigger, resampleCycle } from '#lib/visualizer/dsp.js';
 
@@ -160,21 +160,35 @@ export async function renderTarget(
 	scheduleVoice(ctx, p, frequency, 0, gate, ctx.destination);
 	const audio = (await ctx.startRendering()).getChannelData(0);
 
-	// Take the cycle from the held part of the note (after attack and most of the decay) and
-	// measure its period the way the Visualizer does, so a sub oscillator's longer cycle (an
-	// octave down) is captured whole, just like the live trace.
-	const size = 8192;
+	// Take the cycle from the held part of the note (after attack and most of the decay).
 	const at = Math.min(gate * 0.85, p.attack + p.decay * 2 + 0.15);
-	const from = Math.max(0, Math.min(audio.length - size, Math.floor(at * sampleRate) - size / 2));
-	const window = audio.subarray(from, from + size);
+	return { ...cycleAt(audio, sampleRate, at, frequency), envelope: envelopeOf(audio, sampleRate) };
+}
+
+/** Samples analysed for a target's cycle: the Visualizer's pitch window. */
+const CYCLE_WINDOW = 8192;
+
+/**
+ * One cycle of a steady stretch of `audio` around `atSeconds`, measured the way the Visualizer
+ * measures the live S-1 (McLeod pitch, then the fundamental's rising zero crossing). So the target
+ * and the live trace start at the same point of the wave, and a sub oscillator's longer cycle (an
+ * octave down) is captured whole, as on the scope.
+ */
+export function cycleAt(
+	audio: Float32Array,
+	sampleRate: number,
+	atSeconds: number,
+	fallbackHz: number
+): Pick<TargetRender, 'cycle' | 'cycleHz'> {
+	const from = Math.max(
+		0,
+		Math.min(audio.length - CYCLE_WINDOW, Math.floor(atSeconds * sampleRate) - CYCLE_WINDOW / 2)
+	);
+	const stretch = audio.subarray(from, from + CYCLE_WINDOW);
 	const period =
-		new PitchDetector(size).detect(window, sampleRate)?.period ?? sampleRate / frequency;
-	const { start } = findTrigger(window, Math.ceil(period) + 2, period);
-	return {
-		cycle: resampleCycle(window, start, period),
-		cycleHz: sampleRate / period,
-		envelope: envelopeOf(audio, sampleRate)
-	};
+		new PitchDetector(CYCLE_WINDOW).detect(stretch, sampleRate)?.period ?? sampleRate / fallbackHz;
+	const { start } = findTrigger(stretch, Math.ceil(period) + 2, period);
+	return { cycle: resampleCycle(stretch, start, period), cycleHz: sampleRate / period };
 }
 
 /** Plays a target note through the speakers on `ctx`. */

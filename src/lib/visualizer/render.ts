@@ -4,6 +4,7 @@
  * (canvas size = CSS size × devicePixelRatio) so lines and text stay crisp on HiDPI screens.
  */
 import { buildColormap, logFrequency, logPosition, sampleAt } from './dsp.js';
+import { overlayFor, type OverlayTarget } from './scope.js';
 
 export interface Surface {
 	ctx: CanvasRenderingContext2D;
@@ -77,8 +78,63 @@ export interface ScopeFrame {
 	gain: number;
 	/** Number of whole cycles shown when locked (draws cycle boundaries), else 0. */
 	cycles: number;
-	/** Optional target cycle (peak-normalized), drawn under the live trace in each locked cycle. */
-	overlay?: Float32Array | null;
+	/**
+	 * Optional target drawn under the live trace while locked, at its own pitch and at the live
+	 * trace's RMS level (see `overlayFor`), with the same gain: the input level can't change how
+	 * the two compare, and a different note drifts out of line.
+	 */
+	overlay?: OverlayTarget | null;
+}
+
+/**
+ * The live trace across `width` pixel columns, `y` mapping a sample value to a pixel row: one point
+ * per column (interpolated) for sparse spans, else each column's min and max, so a narrow spike
+ * such as edge overshoot isn't lost. The scope and the drill panel both draw with it.
+ */
+export function tracePath(
+	samples: Float32Array,
+	start: number,
+	span: number,
+	width: number,
+	y: (v: number) => number
+): Path2D {
+	const path = new Path2D();
+	const perPixel = span / width;
+	if (perPixel <= 1.5) {
+		for (let x = 0; x <= width; x++) {
+			const py = y(sampleAt(samples, start + x * perPixel));
+			if (x === 0) path.moveTo(x, py);
+			else path.lineTo(x, py);
+		}
+	} else {
+		// Dense spans: draw each column's min/max envelope so nothing aliases away.
+		for (let x = 0; x < width; x++) {
+			const i0 = Math.floor(start + x * perPixel);
+			const i1 = Math.min(samples.length - 1, Math.floor(start + (x + 1) * perPixel));
+			let lo = Infinity;
+			let hi = -Infinity;
+			for (let i = i0; i <= i1; i++) {
+				const v = samples[i];
+				if (v < lo) lo = v;
+				if (v > hi) hi = v;
+			}
+			if (x === 0) path.moveTo(x, y(hi));
+			else path.lineTo(x, y(hi));
+			path.lineTo(x + 0.5, y(lo));
+		}
+	}
+	return path;
+}
+
+/** A polyline through interleaved (t, value) pairs such as `overlayPoints`: x = t × `xScale`. */
+export function pointsPath(points: Float64Array, xScale: number, y: (v: number) => number): Path2D {
+	const path = new Path2D();
+	for (let k = 0; k + 1 < points.length; k += 2) {
+		const x = points[k] * xScale;
+		if (k === 0) path.moveTo(x, y(points[k + 1]));
+		else path.lineTo(x, y(points[k + 1]));
+	}
+	return path;
 }
 
 export function drawScope(s: Surface, frame: ScopeFrame) {
@@ -117,53 +173,16 @@ export function drawScope(s: Surface, frame: ScopeFrame) {
 	const amp = h * 0.42 * gain;
 	const clampY = (v: number) => Math.max(dpr, Math.min(h - dpr, mid - v * amp));
 
-	// Target overlay: same height as the auto-scaled live trace (peak ≈ 0.9 of the half-height).
 	if (frame.overlay && frame.cycles > 0) {
-		const target = frame.overlay;
-		const cycleWidth = w / frame.cycles;
-		const overlayPath = new Path2D();
-		for (let k = 0; k < frame.cycles; k++) {
-			for (let i = 0; i <= target.length; i++) {
-				const x = k * cycleWidth + (i / target.length) * cycleWidth;
-				const y = mid - 0.9 * target[i % target.length] * h * 0.42;
-				if (k === 0 && i === 0) overlayPath.moveTo(x, y);
-				else overlayPath.lineTo(x, y);
-			}
-		}
 		glowStroke(
 			s,
-			overlayPath,
+			pointsPath(overlayFor(samples, start, span, frame.overlay), w / span, clampY),
 			'rgba(251, 146, 60, 0.08)',
 			'rgba(251, 146, 60, 0.22)',
 			'rgba(253, 186, 116, 0.75)'
 		);
 	}
-	const path = new Path2D();
-	const perPixel = span / w;
-	if (perPixel <= 1.5) {
-		for (let x = 0; x <= w; x++) {
-			const y = clampY(sampleAt(samples, start + x * perPixel));
-			if (x === 0) path.moveTo(x, y);
-			else path.lineTo(x, y);
-		}
-	} else {
-		// Dense spans: draw each column's min/max envelope so nothing aliases away.
-		for (let x = 0; x < w; x++) {
-			const i0 = Math.floor(start + x * perPixel);
-			const i1 = Math.min(samples.length - 1, Math.floor(start + (x + 1) * perPixel));
-			let lo = Infinity;
-			let hi = -Infinity;
-			for (let i = i0; i <= i1; i++) {
-				const v = samples[i];
-				if (v < lo) lo = v;
-				if (v > hi) hi = v;
-			}
-			if (x === 0) path.moveTo(x, clampY(hi));
-			else path.lineTo(x, clampY(hi));
-			path.lineTo(x + 0.5, clampY(lo));
-		}
-	}
-	glowStroke(s, path, TRACE_GLOW, TRACE_HALO, TRACE_CORE);
+	glowStroke(s, tracePath(samples, start, span, w, clampY), TRACE_GLOW, TRACE_HALO, TRACE_CORE);
 }
 
 /** Per-column state kept between frames for the spectrum's smoothing and peak hold. */

@@ -6,8 +6,29 @@
 	 * show the knob positions and a target can be saved as a patch.
 	 */
 	import { untrack } from 'svelte';
-	import { Check, Eye, EyeOff, Music, Save, Square, Volume2, Wand2 } from '@lucide/svelte';
+	import {
+		Check,
+		Eye,
+		EyeOff,
+		Music,
+		Piano,
+		Save,
+		Square,
+		TriangleAlert,
+		Volume2,
+		Wand2
+	} from '@lucide/svelte';
 	import drillData from '#lib/data/drills.json';
+	import {
+		DRILL_RANGE,
+		drillNote,
+		octaveKeys,
+		pitchHint,
+		scoreCycleDrill,
+		setupText,
+		signed,
+		verdict
+	} from '#lib/drills.js';
 	import { cleanValues } from '#lib/patches.js';
 	import { audioStore } from '#lib/stores/audio.svelte.js';
 	import { midiStore } from '#lib/stores/midi.svelte.js';
@@ -16,12 +37,7 @@
 	import { vizStore } from '#lib/stores/viz.svelte.js';
 	import { playTarget, renderTarget, type TargetRender } from '#lib/synth/voice.js';
 	import { mixDown, type AudioCapture } from '#lib/audio/capture.js';
-	import {
-		envelopeOf,
-		envelopeSimilarity,
-		noteName,
-		timbreSimilarity
-	} from '#lib/visualizer/dsp.js';
+	import { envelopeOf, envelopeSimilarity, formatHz } from '#lib/visualizer/dsp.js';
 	import CompareChart from './CompareChart.svelte';
 	import PatchMini from './PatchMini.svelte';
 
@@ -41,8 +57,17 @@
 	const DRILLS = drillData.drills as unknown as Drill[];
 	const BASE = drillData.baseStart as Record<string, number>;
 	const NOTE = drillData.note;
-	const FREQUENCY = 440 * 2 ** ((NOTE - 69) / 12);
-	const NOTE_NAME = noteName(FREQUENCY).name;
+	// The note, its pitch at RANGE 8′ and the pad that plays it, from the manual's rules (drills.ts).
+	const DRILL_NOTE = drillNote(NOTE);
+	const FREQUENCY = DRILL_NOTE.hz;
+	const NOTE_NAME = DRILL_NOTE.name;
+	const PAD = DRILL_NOTE.pad;
+	const PAD_OCTAVE = PAD ? signed(PAD.octave) : '';
+	const FREQUENCY_TEXT = formatHz(FREQUENCY);
+	const PADS_TIP = PAD
+		? ` Playing the S-1’s own pads? Set their octave to ${PAD_OCTAVE} (${octaveKeys(PAD.octave)}) and hold pad ${PAD.pad}: at octave 0 the lowest C, pad 2, is middle C.`
+		: '';
+	const PAD_NOTE = PAD ? ` (pad ${PAD.pad}, pads’ octave ${PAD_OCTAVE})` : '';
 	const CYCLE_GATE = 1.6;
 	const ENVELOPE_GATE = 1.0;
 	const CAPTURE_TAIL = 2.0;
@@ -75,22 +100,21 @@
 	const targetValues = $derived({ ...BASE, ...drill.target });
 	const connected = $derived(midiStore.status === 'connected' && midiStore.outputReady);
 	const listening = $derived(audioStore.status === 'running');
-	const cycleScore = $derived(
-		drill.compare === 'cycle' && target && vizStore.liveCycle && vizStore.livePitch
-			? timbreSimilarity(target.cycle, target.cycleHz, vizStore.liveCycle, vizStore.livePitch, {
-					spanDb: 24
-				})
+	// Timbre × pitch, from exactly the window the oscilloscope drew (see drills.ts).
+	const cycleResult = $derived(
+		drill.compare === 'cycle' && target && vizStore.live
+			? scoreCycleDrill(target, vizStore.live, FREQUENCY)
 			: null
 	);
-	const score = $derived(drill.compare === 'cycle' ? cycleScore : envelopeScore);
+	const pitch = $derived(cycleResult?.pitch ?? null);
+	const score = $derived(drill.compare === 'cycle' ? (cycleResult?.score ?? null) : envelopeScore);
+	// When the pitch costs points, show what the number is made of.
+	const breakdown = $derived(
+		cycleResult && cycleResult.pitch.factor < 1
+			? `timbre ${Math.round(cycleResult.timbre * 100)}% · pitch ×${cycleResult.pitch.factor.toFixed(2)}`
+			: ''
+	);
 	const live = $derived(cleanValues(midiStore.values));
-
-	function verdict(s: number): string {
-		if (s >= 0.92) return 'Spot on!';
-		if (s >= 0.8) return 'Very close';
-		if (s >= 0.6) return 'Getting warmer';
-		return 'Keep tweaking';
-	}
 
 	// Render the target offline whenever the drill changes; reset the comparison.
 	$effect(() => {
@@ -112,7 +136,8 @@
 		renderTarget(values, FREQUENCY, gate, seconds).then((result) => {
 			if (cancelled) return;
 			target = result;
-			vizStore.overlay = d.compare === 'cycle' ? { cycle: result.cycle, label: d.title } : null;
+			vizStore.overlay =
+				d.compare === 'cycle' ? { cycle: result.cycle, hz: result.cycleHz, label: d.title } : null;
 		});
 		return () => {
 			cancelled = true;
@@ -259,8 +284,8 @@
 		<p>
 			Listen to the target, then tweak the S-1 until your waveform (and your ear) matches it. The
 			target is played by a small in-browser model of the S-1's oscillator → filter → envelope path,
-			so match the <em>sound</em>, not exact knob positions. The score compares harmonics (or the
-			loudness curve) and is just for fun.
+			so match the <em>sound</em>, not exact knob positions. The score compares harmonics and checks
+			the note (or compares the loudness curve), and is just for fun.
 		</p>
 	</header>
 
@@ -297,9 +322,14 @@
 				<h4 class="drill__title">{drill.title}</h4>
 			</div>
 			{#if score !== null}
-				<div class="score" class:score--great={score >= DONE_AT}>
+				<div
+					class="score"
+					class:score--great={score >= DONE_AT}
+					class:score--off={pitch?.status === 'wrong-note'}
+				>
 					<span class="score__value">{Math.round(score * 100)}%</span>
-					<span class="score__verdict">{verdict(score)}</span>
+					<span class="score__verdict">{verdict(score, pitch?.status ?? null)}</span>
+					{#if breakdown}<span class="score__part">{breakdown}</span>{/if}
 				</div>
 			{/if}
 		</div>
@@ -307,6 +337,9 @@
 		<ul class="drill__hints">
 			<li><Volume2 size={13} /> <span><strong>Listen:</strong> {drill.listen}</span></li>
 			<li><Music size={13} /> <span><strong>Look:</strong> {drill.look}</span></li>
+			{#if drill.compare === 'cycle'}
+				<li class="drill__setup"><Piano size={13} /> <span>{setupText(DRILL_NOTE)}</span></li>
+			{/if}
 		</ul>
 
 		<div class="drill__actions">
@@ -350,7 +383,8 @@
 			<summary>Before you start: make it a plain sound</summary>
 			<p>
 				<strong>Set up the start</strong> can only send knob values: Roland doesn't document the CC values
-				of the SHIFT + pad switches. Check these on the S-1 so nothing else reshapes the wave:
+				of the SHIFT + pad switches. Check these on the S-1 so nothing else reshapes the wave or moves
+				the pitch:
 			</p>
 			<ul>
 				<li>
@@ -362,13 +396,17 @@
 					OSC DRAW <code>OFF</code>, OSC CHOP Overtone <code>0</code>, Chorus <code>OFF</code>
 				</li>
 				<li>PWM SRC on <code>NAn</code> (a steady pulse width), SUB OCT on <code>-1oc</code></li>
-				<li>RANGE on 8′, so {NOTE_NAME} sounds at {Math.round(FREQUENCY)} Hz</li>
+				<li>
+					RANGE on {DRILL_RANGE}, FINE TUNE (SHIFT + RANGE) centred and KEY TRANSPOSE (SHIFT + STEP)
+					at 0 (it’s saved with each pattern), so the page’s {NOTE_NAME} sounds at {FREQUENCY_TEXT}:
+					the score checks the note.{PADS_TIP}
+				</li>
 			</ul>
 		</details>
 
 		{#if !connected}
 			<p class="tool__note">
-				Connect S-1 to send the starting sound and play {NOTE_NAME} from here, or play it on the S-1 yourself.
+				Connect S-1 to send the starting sound and play {NOTE_NAME} from here, or play it on the S-1 yourself{PAD_NOTE}.
 			</p>
 		{/if}
 		{#if !audioStore.open}
@@ -385,21 +423,39 @@
 		{/if}
 		{#if message}<p class="tool__status" role="status">{message}</p>{/if}
 
+		{#if pitch}
+			<p class="pitch pitch--{pitch.status}">
+				{#if pitch.status === 'in-tune'}<Check size={14} />{:else}<TriangleAlert size={14} />{/if}
+				<span>{pitchHint(pitch, DRILL_NOTE)}</span>
+			</p>
+		{/if}
 		<CompareChart
 			kind={drill.compare}
 			target={drill.compare === 'cycle' ? (target?.cycle ?? null) : (target?.envelope ?? null)}
-			live={drill.compare === 'cycle' ? vizStore.liveCycle : liveEnvelope}
+			targetHz={target?.cycleHz ?? null}
+			scope={drill.compare === 'cycle' ? vizStore.live : null}
+			live={drill.compare === 'cycle' ? null : liveEnvelope}
 			label="{drill.title}: target versus your S-1"
 		/>
-		<p class="tool__hint">
-			{#if drill.compare === 'cycle'}
-				Hold the note and tweak: the oscilloscope also draws the target in orange behind your trace.
-				For the same pitch, set RANGE to 8′.
-			{:else}
+		{#if drill.compare === 'cycle'}
+			<p class="tool__hint">
+				Same window as the oscilloscope, which also draws the target behind your trace: your trace
+				as captured, the target at its own pitch and scaled to your average (RMS) level. So VOLUME
+				doesn't change how they compare, and another note drifts out of line.
+			</p>
+			<p class="tool__hint">
+				Overshoot and ringing at the edges don't count against the score. They come from phase
+				shifts and the top of the audio band (AC coupling, output stages and band-limiting, in the
+				S-1, an audio interface or the target model alike), which change the picture far more than
+				the sound of a held note, and no knob in these drills sets them. The score compares harmonic
+				levels up to about 2.6 kHz and checks the note.
+			</p>
+		{:else}
+			<p class="tool__hint">
 				Press play: the page plays {NOTE_NAME} for {ENVELOPE_GATE} s and records how loud the S-1 is over
 				time.
-			{/if}
-		</p>
+			</p>
+		{/if}
 
 		{#if revealed}
 			<div class="reveal">
@@ -532,6 +588,16 @@
 		color: #cbd5e1;
 	}
 
+	.drill__hints .drill__setup {
+		color: #cbd5e1;
+	}
+
+	/* Keep icons their own size beside a long, wrapping line. */
+	.drill__hints :global(svg),
+	.pitch :global(svg) {
+		flex: none;
+	}
+
 	.drill__actions {
 		display: flex;
 		flex-wrap: wrap;
@@ -567,6 +633,40 @@
 	.score__verdict {
 		font-size: 0.68rem;
 		color: #94a3b8;
+	}
+
+	.score--off {
+		border-color: rgba(234, 179, 8, 0.55);
+	}
+
+	.score--off .score__verdict {
+		font-weight: 700;
+		color: #fcd34d;
+	}
+
+	.score__part {
+		font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+		font-size: 0.62rem;
+		color: #64748b;
+	}
+
+	.pitch {
+		display: flex;
+		align-items: baseline;
+		gap: 0.4rem;
+		margin: 0;
+		font-size: 0.78rem;
+		line-height: 1.45;
+		color: #86efac;
+	}
+
+	.pitch--out-of-tune,
+	.pitch--wrong-note {
+		color: #fcd34d;
+	}
+
+	.pitch--wrong-note span {
+		font-weight: 700;
 	}
 
 	.plain {
