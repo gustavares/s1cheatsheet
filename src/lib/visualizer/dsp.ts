@@ -306,6 +306,17 @@ export function noteName(frequency: number): { name: string; cents: number } {
 	return { name, cents: Math.round((midi - nearest) * 100) };
 }
 
+/** "146.8 Hz", "1.32 kHz": the pitch readout's format, shared so every view prints it alike. */
+export function formatHz(frequency: number): string {
+	return frequency >= 1000 ? `${(frequency / 1000).toFixed(2)} kHz` : `${frequency.toFixed(1)} Hz`;
+}
+
+/** "+0¢", "−32¢" (rounded, with a true minus sign). */
+export function formatCents(cents: number): string {
+	const rounded = Math.round(cents);
+	return `${rounded >= 0 ? '+' : '−'}${Math.abs(rounded)}¢`;
+}
+
 /** Position (0–1) of `frequency` on a log axis between `min` and `max`. */
 export function logPosition(frequency: number, min: number, max: number): number {
 	return Math.log(frequency / min) / Math.log(max / min);
