@@ -1,17 +1,14 @@
 /**
  * @file render.ts
- * @description Canvas 2D drawing for the Visualizer views. Everything is drawn in device pixels
- * (canvas size = CSS size × devicePixelRatio) so lines and text stay crisp on HiDPI screens.
+ * @description Canvas 2D drawing for the Visualizer's audio views (scope, spectrum,
+ * spectrogram). Everything is drawn in device pixels (canvas size = CSS size × devicePixelRatio)
+ * so lines and text stay crisp on HiDPI screens; the primitives live in draw.ts.
  */
 import { buildColormap, logFrequency, logPosition, sampleAt } from './dsp.js';
+import { chipText, font, glowStroke, line, MINUS, type Surface } from './draw.js';
 import { overlayFor, type OverlayTarget } from './scope.js';
 
-export interface Surface {
-	ctx: CanvasRenderingContext2D;
-	width: number;
-	height: number;
-	dpr: number;
-}
+export type { Surface } from './draw.js';
 
 const BG = '#06080b';
 const GRID_MINOR = 'rgba(148, 163, 184, 0.07)';
@@ -35,38 +32,6 @@ export const SPECTROGRAM_LUT = buildColormap([
 	[0.87, [251, 191, 36]],
 	[1, [255, 247, 237]]
 ]);
-
-const font = (dpr: number, size = 10.5) =>
-	`${Math.round(size * dpr)}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
-
-function line(s: Surface, x1: number, y1: number, x2: number, y2: number, style: string) {
-	const { ctx } = s;
-	ctx.strokeStyle = style;
-	ctx.beginPath();
-	ctx.moveTo(x1, y1);
-	ctx.lineTo(x2, y2);
-	ctx.stroke();
-}
-
-/** Strokes a path three times (wide glow, halo, bright core) for a phosphor look. */
-function glowStroke(s: Surface, path: Path2D, glow: string, halo: string, core: string) {
-	const { ctx, dpr } = s;
-	ctx.save();
-	ctx.lineJoin = 'round';
-	ctx.lineCap = 'round';
-	ctx.globalCompositeOperation = 'lighter';
-	ctx.strokeStyle = glow;
-	ctx.lineWidth = 9 * dpr;
-	ctx.stroke(path);
-	ctx.strokeStyle = halo;
-	ctx.lineWidth = 3.6 * dpr;
-	ctx.stroke(path);
-	ctx.globalCompositeOperation = 'source-over';
-	ctx.strokeStyle = core;
-	ctx.lineWidth = 1.4 * dpr;
-	ctx.stroke(path);
-	ctx.restore();
-}
 
 export interface ScopeFrame {
 	samples: Float32Array;
@@ -222,18 +187,6 @@ for (const decade of [10, 100, 1000, 10000]) {
 	for (let m = 1; m < 10; m++) MINOR_FREQS.push(decade * m);
 }
 const LABEL_FREQS = [50, 100, 200, 500, 1000, 2000, 5000, 10000];
-const MINUS = '\u2212';
-
-/** Text with a translucent dark chip behind it, so labels stay readable over bright data. */
-function chipText(s: Surface, text: string, x: number, y: number, align: 'left' | 'center') {
-	const { ctx, dpr } = s;
-	const tw = ctx.measureText(text).width;
-	const left = align === 'center' ? x - tw / 2 : x;
-	ctx.fillStyle = 'rgba(6, 8, 11, 0.6)';
-	ctx.fillRect(left - 3 * dpr, y - 7 * dpr, tw + 6 * dpr, 14 * dpr);
-	ctx.fillStyle = 'rgba(226, 232, 240, 0.85)';
-	ctx.fillText(text, left, y);
-}
 
 export interface SpectrumFrame {
 	db: Float32Array;

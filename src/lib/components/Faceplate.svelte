@@ -18,6 +18,8 @@
 	import MidiPanel from './MidiPanel.svelte';
 	import Visualizer from './Visualizer.svelte';
 	import { audioStore } from '#lib/stores/audio.svelte.js';
+	import { previewStore } from '#lib/stores/preview.svelte.js';
+	import { vizStore } from '#lib/stores/viz.svelte.js';
 
 	interface Props {
 		activeButtons: string[];
@@ -47,6 +49,21 @@
 	const isAnyKnobActive = $derived(highlightedButtons.includes('KNOB'));
 
 	let isZoomed = $state(false);
+
+	// The Visualizer stays open without audio (MIDI-only views, Preview); lessons and drills that
+	// start the audio input open it too.
+	const vizOpen = $derived(vizStore.open || audioStore.open);
+
+	function toggleVisualizer() {
+		if (vizOpen) {
+			vizStore.open = false;
+			audioStore.stop();
+			previewStore.disable();
+		} else {
+			vizStore.open = true;
+			void audioStore.start();
+		}
+	}
 
 	const knobs = PANEL_CONTROLS.filter((c) => c.kind === 'knob');
 	const rectButtons = PANEL_CONTROLS.filter((c) => c.kind === 'button');
@@ -259,12 +276,12 @@
 			<button
 				type="button"
 				class="layout-mode-btn layout-mode-btn--viz"
-				class:layout-mode-btn--viz-on={audioStore.open}
-				aria-pressed={audioStore.open}
-				onclick={() => (audioStore.open ? audioStore.stop() : audioStore.start())}
-				title={audioStore.open
+				class:layout-mode-btn--viz-on={vizOpen}
+				aria-pressed={vizOpen}
+				onclick={toggleVisualizer}
+				title={vizOpen
 					? 'Close the visualizer (stops the audio input)'
-					: 'Show the S-1’s USB audio as a waveform, spectrum or spectrogram'}
+					: 'See the S-1’s sound: its audio, filter, envelope, LFO, routing, voices and more'}
 			>
 				Visualizer
 			</button>
@@ -619,7 +636,7 @@
 		</svg>
 	</div>
 
-	{#if audioStore.open}
+	{#if vizOpen}
 		<Visualizer />
 	{/if}
 

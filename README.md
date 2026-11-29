@@ -16,7 +16,13 @@ This is an S-1 port of **[sp404mk2cheatsheet](https://github.com/cntrvsy/sp404mk
 - **Curated Studio Sheet & PDF:** Pin go-to shortcuts into a custom sheet and export an ink-friendly 1–2 page reference table.
 - **Strict Verification:** 121 shortcuts, each with a verbatim quote and page number from the official Roland S-1 Owner's Manual, checked on every build.
 - **Connect your S-1 (Web MIDI, opt-in):** in Chrome or Edge on a desktop computer, press **Connect S-1** to control an S-1 plugged in over USB. Drag a knob (or focus it and press ↑/↓) to send its CC; knob moves on the hardware rotate and light up the on-screen knobs. Controls with no MIDI CC are hatched. Nothing is requested or sent until you connect.
-- **Visualizer (opt-in):** press **Visualizer** to see the S-1's USB audio live as a trigger-locked oscilloscope (1–8 cycles, note/frequency readout), a log-frequency spectrum with harmonic markers, or a scrolling spectrogram. The input picker auto-selects the S-1, browser audio processing is off, and the audio is never sent to your speakers. It runs alongside Connect S-1, so turning a knob shows the wave change.
+- **Visualizer (opt-in):** press **Visualizer** for twelve views in four sections, each a short row so they never crowd into one tab strip:
+  - **Audio**, measured from the S-1's USB audio: a trigger-locked oscilloscope (1–8 cycles, note/frequency readout), a log-frequency spectrum (optionally with the filter curve over it), a scrolling spectrogram, and a harmonic bar chart (f₀–16, odd vs. even against an ideal saw and square).
+  - **Synth**, drawn from the S-1's knob CCs: the oscillator mixer with OSC DRAW and OSC CHOP, the low-pass filter with its ENV/LFO/KYBD sweep, the ADSR envelope with a dot riding it on Note On/Note Off (plus the measured level), and the LFO shape, speed and depths.
+  - **Routing**: the manual's signal flow with every modulation route lit by its depth, and the effects with a stereo goniometer, delay repeats and the measured reverb tail.
+  - **Perform**: the four voices (Mono, Unison, Poly, Chord), a step grid rebuilt from the S-1's MIDI clock, recent notes and knob moves, and a D-Motion pad.
+
+  Everything says where it comes from: green is measured audio, cyan is a value the S-1 sent, dashed means not moved yet (the S-1 has no SysEx dump and only sends a knob when it moves), violet is a setting the S-1 doesn't transmit that you set on screen, and amber is **Preview**, the page's stand-in voice with demo notes, so every view works without an S-1. The S-1 never transmits its D-Motion tilt, so the pad sends the receive-only messages D-Motion imitates instead. The input picker auto-selects the S-1, browser audio processing is off, and the audio is never sent to your speakers.
 
 ---
 
@@ -33,6 +39,7 @@ All data is verified against the manual, not hearsay:
   3. Optional `display` codes and `Ver. 1.02` tags appear on the cited page.
   4. Search aliases in `aliases.json` keep 1:1 coverage without keyword bloat (an alias may be shared by at most 2 tips).
 - **MIDI implementation ([`src/lib/data/midi.json`](./src/lib/data/midi.json)):** the S-1's MIDI implementation chart and control change list (manual pp. 73–74), checked by [`scripts/validate-midi.mjs`](./scripts/validate-midi.mjs): each CC entry is the verbatim line of the manual's control change list, transmit/receive flags are re-parsed from the chart, and no listed CC may be missing.
+- **Visualizer facts ([`src/lib/data/synth.json`](./src/lib/data/synth.json)):** what the visualizers decode and explain (LFO shapes, POLY modes, note lengths, display ranges, untransmitted settings, D-Motion's stand-ins), checked by [`scripts/validate-synth.mjs`](./scripts/validate-synth.mjs): every option code appears in its verbatim quote in the manual's order, every decoded CC is one the S-1 transmits, untransmitted settings have no CC, and the D-Motion pad only uses receive-only messages.
 
 ---
 

@@ -28,8 +28,8 @@ export interface LessonGoal {
 	/** How many such messages must arrive during the step (default 1 when CCs are watched). */
 	moves?: number;
 	/**
-	 * Incoming Note On messages that must arrive during the step.
-	 * The chart transmits Note On and does not transmit Note Off.
+	 * Incoming Note On messages that must arrive during the step (key presses: the chart's
+	 * "Velocity: Note Off ×" only means note-offs carry no velocity).
 	 */
 	notes?: number;
 	/**
