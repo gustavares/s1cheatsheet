@@ -61,7 +61,7 @@
 			"steps": [
 				{
 					"title": "Play a pad",
-					"do": "Press a white keyboard pad. The S-1 transmits Note On (and not Note Off), so this step moves on when a note arrives.",
+					"do": "Press a white keyboard pad. The S-1 transmits Note On with its velocity, so this step moves on when a note arrives.",
 					"listen": "A note, at whatever tone is stored in the current pattern.",
 					"look": "A repeating wave, and a pitch readout if the Visualizer can lock onto it.",
 					"controls": [
@@ -2208,7 +2208,7 @@
 				},
 				{
 					"title": "What the chart refuses",
-					"do": "There is no System Exclusive either direction. Note Off is not transmitted (a Note On is). Pitch bend is recognized and not transmitted. Mod wheel, pan, expression, damper and the portamento pedal CC are receive-only. Continue is neither. That is why a lesson either advances on a transmitted message or asks you to press Done.",
+					"do": "There is no System Exclusive either direction. Note Off carries no velocity (Note On does). Pitch bend is recognized and not transmitted. Mod wheel, pan, expression, damper and the portamento pedal CC are receive-only. Continue is neither. That is why a lesson either advances on a transmitted message or asks you to press Done.",
 					"caveat": "The manual describes the panel control. It does not give a MIDI message for it, so this step stays manual.",
 					"controls": ["PAD"],
 					"view": "spectrum",

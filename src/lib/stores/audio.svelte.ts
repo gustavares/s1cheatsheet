@@ -46,6 +46,9 @@ class AudioInputStore {
 	/** Read by the canvas renderer every frame (deliberately not reactive). */
 	scope: AnalyserNode | null = null;
 	spectrum: AnalyserNode | null = null;
+	/** Left and right channels on their own, for the Effects view's stereo measurements. */
+	stereo: { left: AnalyserNode; right: AnalyserNode } | null = null;
+	#splitter: ChannelSplitterNode | null = null;
 
 	#ctx: AudioContext | null = null;
 	#stream: MediaStream | null = null;
@@ -149,8 +152,13 @@ class AudioInputStore {
 		}
 		this.scope?.disconnect();
 		this.spectrum?.disconnect();
+		this.#splitter?.disconnect();
+		this.stereo?.left.disconnect();
+		this.stereo?.right.disconnect();
 		this.scope = null;
 		this.spectrum = null;
+		this.#splitter = null;
+		this.stereo = null;
 		if (this.#ctx && this.#ctx.state !== 'closed') void this.#ctx.close();
 		this.#ctx = null;
 		this.open = false;
@@ -198,9 +206,20 @@ class AudioInputStore {
 			this.spectrum.maxDecibels = MAX_DECIBELS;
 			this.spectrum.smoothingTimeConstant = 0.6;
 		}
+		if (!this.#splitter || !this.stereo) {
+			const left = ctx.createAnalyser();
+			const right = ctx.createAnalyser();
+			left.fftSize = right.fftSize = 2048;
+			left.smoothingTimeConstant = right.smoothingTimeConstant = 0;
+			this.#splitter = ctx.createChannelSplitter(2);
+			this.#splitter.connect(left, 0);
+			this.#splitter.connect(right, 1);
+			this.stereo = { left, right };
+		}
 		// Analysers only: never connected to ctx.destination, so nothing reaches the speakers.
 		this.#source.connect(this.scope);
 		this.#source.connect(this.spectrum);
+		this.#source.connect(this.#splitter);
 		for (const tap of this.#taps) this.#source.connect(tap);
 		if (ctx.state === 'suspended') await ctx.resume();
 

@@ -29,8 +29,9 @@ export interface MidiEvent {
 
 /**
  * An incoming message that isn't a control change. Lessons use these to advance a step.
- * Note Off is not included: the chart says the S-1 does not transmit it. Clock and
- * Active Sensing are ignored because they run on their own.
+ * Note Off isn't a notice (a step counts key presses), though the S-1 does send note-offs:
+ * the chart's "Velocity: Note Off ×" means no release velocity. Clock and Active Sensing are
+ * ignored because they run on their own. Listeners (see `listen`) get every message.
  */
 export interface InputNotice {
 	kind: 'note' | 'program' | 'start' | 'stop';
@@ -46,6 +47,18 @@ export interface ParameterValue {
 	cc: number;
 	parameter: string;
 	value: number;
+}
+
+/**
+ * Gets every MIDI message the S-1 sends (`in`) and this page sends it (`out`, with the Web MIDI
+ * timestamp it's scheduled for), and `reset` when the connection closes. The Visualizer keeps
+ * its picture of the synth this way.
+ */
+export interface MidiListener {
+	message: (data: ArrayLike<number>, at: number, direction: 'in' | 'out') => void;
+	reset: () => void;
+	/** The input went away or changed: notes it held will get no note-off. */
+	release?: () => void;
 }
 
 const S1_PORT_NAME = /\bS-1\b/i;
@@ -83,6 +96,17 @@ class MidiStore {
 	#boundInput: MIDIInput | null = null;
 	#flashTimers = new Map<string, ReturnType<typeof setTimeout>>();
 	#noticeSeq = 0;
+	#listeners = new Set<MidiListener>();
+
+	/** Subscribes to every message in and out; returns the unsubscribe function. */
+	listen(listener: MidiListener): () => void {
+		this.#listeners.add(listener);
+		return () => this.#listeners.delete(listener);
+	}
+
+	#emit(data: ArrayLike<number>, at: number, direction: 'in' | 'out') {
+		for (const listener of this.#listeners) listener.message(data, at, direction);
+	}
 
 	get isConnected(): boolean {
 		return this.status === 'connected';
@@ -163,6 +187,7 @@ class MidiStore {
 		this.lastEvent = null;
 		this.inputNotice = null;
 		this.flashing = {};
+		for (const listener of this.#listeners) listener.reset();
 	}
 
 	selectInput(id: string) {
@@ -185,7 +210,9 @@ class MidiStore {
 		const output = this.#output();
 		if (!output) return false;
 		const data = Math.max(0, Math.min(127, Math.round(value)));
-		output.send([0xb0 | (this.channel - 1), cc & 0x7f, data]);
+		const bytes = [0xb0 | (this.channel - 1), cc & 0x7f, data];
+		output.send(bytes);
+		this.#emit(bytes, performance.now(), 'out');
 		this.#record('out', cc, data);
 		return true;
 	}
@@ -201,7 +228,9 @@ class MidiStore {
 		const start = performance.now();
 		messages.forEach(([cc, value], i) => {
 			const data = Math.max(0, Math.min(127, Math.round(value)));
-			output.send([status, cc & 0x7f, data], start + i * spacingMs);
+			const bytes = [status, cc & 0x7f, data];
+			output.send(bytes, start + i * spacingMs);
+			this.#emit(bytes, start + i * spacingMs, 'out');
 			this.values[cc] = data;
 		});
 		const [lastCc, lastValue] = messages[messages.length - 1];
@@ -218,6 +247,7 @@ class MidiStore {
 		if (!output) return false;
 		if (timestamp === undefined) output.send(bytes);
 		else output.send(bytes, timestamp);
+		this.#emit(bytes, timestamp ?? performance.now(), 'out');
 		return true;
 	}
 
@@ -259,6 +289,7 @@ class MidiStore {
 		const input = this.#access?.inputs.get(this.inputId) ?? null;
 		const usable = input && input.state === 'connected' ? input : null;
 		if (usable === this.#boundInput) return;
+		if (this.#boundInput) for (const listener of this.#listeners) listener.release?.();
 		this.#unbindInput();
 		if (usable) {
 			usable.onmidimessage = this.#handleMessage;
@@ -280,6 +311,7 @@ class MidiStore {
 	#handleMessage = (event: MIDIMessageEvent) => {
 		const data = event.data;
 		if (!data || data.length < 1) return;
+		this.#emit(data, event.timeStamp || performance.now(), 'in');
 		const status = data[0];
 		// System real-time has no channel. Continue (0xFB) is not transmitted.
 		// Clock (0xF8) and Active Sensing (0xFE) run by themselves, so they aren't lessons.
@@ -300,7 +332,7 @@ class MidiStore {
 			return;
 		}
 		if ((status & 0x0f) !== this.channel - 1 || data.length < 3) return;
-		// Note On with velocity 0 is a note-off. The chart doesn't transmit Note Off either way.
+		// Note On with velocity 0 is a note-off; note-offs aren't notices (see InputNotice).
 		if (type === 0x90 && data[2] > 0) {
 			this.#notice({ kind: 'note', note: data[1], velocity: data[2] });
 			return;

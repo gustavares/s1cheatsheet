@@ -1,0 +1,1099 @@
+{
+	"$comment": "Roland S-1 parameter facts the visualizers decode, scale and explain, from the official S-1 Owner's Manual (Version 1.02). Every entry cites a verbatim quote that scripts/validate-synth.mjs checks against the manual: option codes must appear in the quote in the manual's order, every CC must be in midi.json with the transmit/receive flags the entry relies on, and untransmitted entries must have no CC. Roland publishes no table of CC values for switch-type parameters, so options are decoded in the order the manual lists them (see params.ts).",
+	"choices": [
+		{
+			"id": "lfoWave",
+			"cc": 12,
+			"encoding": "knob",
+			"options": [
+				{
+					"code": "(sawtooth wave)",
+					"label": "Sawtooth",
+					"short": "SAW"
+				},
+				{
+					"code": "(inverted sawtooth wave)",
+					"label": "Inverted saw",
+					"short": "INV"
+				},
+				{
+					"code": "(triangle wave)",
+					"label": "Triangle",
+					"short": "TRI"
+				},
+				{
+					"code": "(square wave)",
+					"label": "Square",
+					"short": "SQR"
+				},
+				{
+					"code": "RND (random)",
+					"label": "Random",
+					"short": "RND"
+				},
+				{
+					"code": "NOISE (noise)",
+					"label": "Noise",
+					"short": "NOISE"
+				}
+			],
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/01-panel-and-playing.md",
+				"page": 5,
+				"quotes": [
+					"Selects the LFO waveform. (sawtooth wave), (inverted sawtooth wave), (triangle wave), (square wave), RND (random), NOISE (noise)"
+				]
+			}
+		},
+		{
+			"id": "lfoSyncRate",
+			"cc": 3,
+			"encoding": "knob",
+			"note": "RATE knob values while LFO Sync is On: note lengths, slowest first.",
+			"options": [
+				{
+					"code": "8_1",
+					"label": "8 whole notes"
+				},
+				{
+					"code": "6_1",
+					"label": "6 whole notes"
+				},
+				{
+					"code": "8_1t",
+					"label": "8 whole notes, triplet"
+				},
+				{
+					"code": "4_1",
+					"label": "4 whole notes"
+				},
+				{
+					"code": "3_1",
+					"label": "3 whole notes"
+				},
+				{
+					"code": "4_1t",
+					"label": "4 whole notes, triplet"
+				},
+				{
+					"code": "2_1",
+					"label": "2 whole notes"
+				},
+				{
+					"code": "1d",
+					"label": "Dotted whole note"
+				},
+				{
+					"code": "2_1t",
+					"label": "2 whole notes, triplet"
+				},
+				{
+					"code": "1_1",
+					"label": "Whole note"
+				},
+				{
+					"code": "2d",
+					"label": "Dotted half note"
+				},
+				{
+					"code": "1t",
+					"label": "Whole-note triplet"
+				},
+				{
+					"code": "1_2",
+					"label": "Half note"
+				},
+				{
+					"code": "4d",
+					"label": "Dotted quarter note"
+				},
+				{
+					"code": "2t",
+					"label": "Half-note triplet"
+				},
+				{
+					"code": "1_4",
+					"label": "Quarter note"
+				},
+				{
+					"code": "8d",
+					"label": "Dotted eighth note"
+				},
+				{
+					"code": "4t",
+					"label": "Quarter-note triplet"
+				},
+				{
+					"code": "1_8",
+					"label": "Eighth note"
+				},
+				{
+					"code": "16d",
+					"label": "Dotted sixteenth note"
+				},
+				{
+					"code": "8t",
+					"label": "Eighth-note triplet"
+				},
+				{
+					"code": "1_16",
+					"label": "Sixteenth note"
+				},
+				{
+					"code": "32d",
+					"label": "Dotted 32nd note"
+				},
+				{
+					"code": "16t",
+					"label": "Sixteenth-note triplet"
+				},
+				{
+					"code": "1_32",
+					"label": "32nd note"
+				},
+				{
+					"code": "64d",
+					"label": "Dotted 64th note"
+				},
+				{
+					"code": "32t",
+					"label": "32nd-note triplet"
+				},
+				{
+					"code": "1_64",
+					"label": "64th note"
+				},
+				{
+					"code": "128d",
+					"label": "Dotted 128th note"
+				},
+				{
+					"code": "64t",
+					"label": "64th-note triplet"
+				},
+				{
+					"code": "128",
+					"label": "128th note"
+				}
+			],
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 22,
+				"quotes": [
+					"If “LFO Sync” is “ON”, the LFO operates at the selected note length, according to the tempo.",
+					"8_1 Octuple whole note 6_1 Sextuple whole note 8_1t Octuple whole-note triplet 4_1 Quadruple whole note 3_1 Triple whole note 4_1t Quadruple whole-note triplet 2_1 Double whole note 1d Dotted whole note",
+					"2_1t Double whole-note triplet 1_1 Whole note 2d Dotted half note 1t Whole-note triplet 1_2 Half note 4d Dotted quarter note 2t Half-note triplet 1_4 Quarter note 8d Dotted eighth note 4t Quarter-note triplet",
+					"1_8 Eighth note 16d Dotted sixteenth note 8t Eighth-note triplet 1_16 Sixteenth note 32d Dotted thirty-second note 16t Sixteenth-note triplet 1_32 Thirty-second note 64d Dotted sixty-fourth note",
+					"32t Thirty-second-note triplet 1_64 Sixty-fourth note 128d Dotted 128th note 64t Sixty-fourth-note triplet 128 128th note"
+				]
+			}
+		},
+		{
+			"id": "lfoMode",
+			"cc": 79,
+			"encoding": "step",
+			"options": [
+				{
+					"code": "norN",
+					"label": "Normal"
+				},
+				{
+					"code": "FASt",
+					"label": "Fast"
+				}
+			],
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 23,
+				"quotes": [
+					"Value Explanation norN Normal mode. This produces the regular LFO cycle. FASt Fast mode."
+				]
+			}
+		},
+		{
+			"id": "lfoSync",
+			"cc": 106,
+			"encoding": "step",
+			"options": [
+				{
+					"code": "OFF",
+					"label": "Off"
+				},
+				{
+					"code": "On",
+					"label": "On"
+				}
+			],
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/07-functions-menus-knobs.md",
+				"page": 67,
+				"quotes": [
+					"Sets whether to sync the LFO rate to the tempo. OFF, On When this is set to “On”, the LFO Mode is disabled."
+				]
+			}
+		},
+		{
+			"id": "lfoKeyTrigger",
+			"cc": 105,
+			"encoding": "step",
+			"options": [
+				{
+					"code": "OFF",
+					"label": "Off"
+				},
+				{
+					"code": "On",
+					"label": "On"
+				}
+			],
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/07-functions-menus-knobs.md",
+				"page": 68,
+				"quotes": [
+					"(LFO Key Trigger) (*1) OFF, On Sets whether the LFO is reset when a note-on message is received or played."
+				]
+			}
+		},
+		{
+			"id": "pwmSource",
+			"cc": 16,
+			"encoding": "step",
+			"options": [
+				{
+					"code": "Env",
+					"label": "Envelope",
+					"short": "ENV"
+				},
+				{
+					"code": "NAn",
+					"label": "Manual",
+					"short": "MAN"
+				},
+				{
+					"code": "LFO",
+					"label": "LFO",
+					"short": "LFO"
+				}
+			],
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 13,
+				"quotes": [
+					"Env Changes by the signal of the envelope generator over time. Use the PWM DEPTH parameter to adjust the depth of the effect. NAn Specifies a fixed value, set in PWM DEPTH. LFO Changes by the signal of the LFO over time."
+				]
+			}
+		},
+		{
+			"id": "subOct",
+			"cc": 22,
+			"encoding": "step",
+			"options": [
+				{
+					"code": "-2o.A",
+					"label": "−2 oct, asymmetrical",
+					"short": "−2A"
+				},
+				{
+					"code": "-2oc",
+					"label": "−2 oct",
+					"short": "−2"
+				},
+				{
+					"code": "-1oc",
+					"label": "−1 oct",
+					"short": "−1"
+				}
+			],
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 14,
+				"quotes": [
+					"-2o.A -2 octave asymmetrical waveform -2oc -2 octave symmetrical waveform -1oc -1 octave symmetrical waveform"
+				]
+			}
+		},
+		{
+			"id": "noiseMode",
+			"cc": 78,
+			"encoding": "step",
+			"options": [
+				{
+					"code": "Pink",
+					"label": "Pink"
+				},
+				{
+					"code": "ľhit",
+					"label": "White"
+				}
+			],
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 14,
+				"quotes": ["Value Explanation Pink Pink noise ľhit White noise"]
+			}
+		},
+		{
+			"id": "drawSwitch",
+			"cc": 107,
+			"encoding": "step",
+			"options": [
+				{
+					"code": "OFF",
+					"label": "Off (square)",
+					"short": "OFF"
+				},
+				{
+					"code": "StEP",
+					"label": "Step",
+					"short": "STEP"
+				},
+				{
+					"code": "SLPE",
+					"label": "Slope",
+					"short": "SLOPE"
+				}
+			],
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 29,
+				"quotes": [
+					"OFF: Square wave StEP (STEP): Staircase (stepped) waveform SLPE (SLOPE): Sloped waveform"
+				]
+			}
+		},
+		{
+			"id": "ampMode",
+			"cc": 28,
+			"encoding": "step",
+			"options": [
+				{
+					"code": "GAtE",
+					"label": "Gate"
+				},
+				{
+					"code": "Env",
+					"label": "Envelope"
+				}
+			],
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 18,
+				"quotes": [
+					"GAtE Controls the AMP by using the gate signal. Env Controls the AMP by using envelope generator signal."
+				]
+			}
+		},
+		{
+			"id": "envTrigger",
+			"cc": 29,
+			"encoding": "step",
+			"options": [
+				{
+					"code": "LFO",
+					"label": "LFO"
+				},
+				{
+					"code": "GAtE",
+					"label": "Gate"
+				},
+				{
+					"code": "triG",
+					"label": "Gate+Trig"
+				}
+			],
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/07-functions-menus-knobs.md",
+				"page": 64,
+				"quotes": [
+					"LFO: When you keep playing the keyboard, the envelope is repeatedly triggered with each LFO cycle.",
+					"GAtE (Gate): The envelope is triggered each time you play a new note on the keyboard.",
+					"triG (Gate+Trig): The envelope is triggered each time you press a key."
+				]
+			}
+		},
+		{
+			"id": "polyMode",
+			"cc": 80,
+			"encoding": "step",
+			"options": [
+				{
+					"code": "Nono",
+					"label": "Mono"
+				},
+				{
+					"code": "Uni",
+					"label": "Unison"
+				},
+				{
+					"code": "PoLy",
+					"label": "Poly"
+				},
+				{
+					"code": "Chd",
+					"label": "Chord"
+				}
+			],
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 24,
+				"quotes": [
+					"Nono (Mono) Monophonic mode. Plays single tones. Uni (Unison) Unison mode. Stacks multiple tones to play a layered note. PoLy (Poly) Polyphonic mode.",
+					"Lets you play more than one tone at the same time (up to four voices). Chd (Chord) Chord mode."
+				]
+			}
+		},
+		{
+			"id": "chorus",
+			"cc": 93,
+			"encoding": "step",
+			"options": [
+				{
+					"code": "OFF",
+					"label": "Off"
+				},
+				{
+					"code": "1:",
+					"label": "1 · standard"
+				},
+				{
+					"code": "2:",
+					"label": "2 · faster"
+				},
+				{
+					"code": "3:",
+					"label": "3 · rotary"
+				},
+				{
+					"code": "4:",
+					"label": "4 · relaxed"
+				}
+			],
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/07-functions-menus-knobs.md",
+				"page": 68,
+				"quotes": [
+					"OFF, 1–4 Selects the chorus type. 1: A standard chorus effect. 2: A chorus with faster modulation. 3: Adds an effect similar to a rotary speaker (fast). 4: A chorus effect with more relaxed modulation."
+				]
+			}
+		},
+		{
+			"id": "delaySyncTime",
+			"cc": 90,
+			"encoding": "knob",
+			"listed": "descending",
+			"note": "SHIFT + DELAY values while Delay Sync is On (Delay Sync itself has no CC): note lengths, shortest first. The p.26 table lists them longest first; p.65 gives the order.",
+			"options": [
+				{
+					"code": "128",
+					"label": "128th note"
+				},
+				{
+					"code": "64t",
+					"label": "64th-note triplet"
+				},
+				{
+					"code": "128d",
+					"label": "Dotted 128th note"
+				},
+				{
+					"code": "1_64",
+					"label": "64th note"
+				},
+				{
+					"code": "32t",
+					"label": "32nd-note triplet"
+				},
+				{
+					"code": "64d",
+					"label": "Dotted 64th note"
+				},
+				{
+					"code": "1_32",
+					"label": "32nd note"
+				},
+				{
+					"code": "16t",
+					"label": "Sixteenth-note triplet"
+				},
+				{
+					"code": "32d",
+					"label": "Dotted 32nd note"
+				},
+				{
+					"code": "1_16",
+					"label": "Sixteenth note"
+				},
+				{
+					"code": "8t",
+					"label": "Eighth-note triplet"
+				},
+				{
+					"code": "16d",
+					"label": "Dotted sixteenth note"
+				},
+				{
+					"code": "1_8",
+					"label": "Eighth note"
+				},
+				{
+					"code": "4t",
+					"label": "Quarter-note triplet"
+				},
+				{
+					"code": "8d",
+					"label": "Dotted eighth note"
+				},
+				{
+					"code": "1_4",
+					"label": "Quarter note"
+				}
+			],
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 26,
+				"quotes": [
+					"1_4 Quarter note 8d Dotted eighth note 4t Quarter-note triplet 1_8 Eighth note 16d Dotted sixteenth note 8t Eighth-note triplet 1_16 Sixteenth note 32d Dotted thirty-second note",
+					"16t Sixteenth-note triplet 1_32 Thirty-second note 64d Dotted sixty-fourth note 32t Thirty-second-note triplet 1_64 Sixty-fourth note 128d Dotted 128th note 64t Sixty-fourth-note triplet 128 128th note"
+				]
+			}
+		},
+		{
+			"id": "chordVoice2",
+			"cc": 81,
+			"encoding": "step",
+			"options": [
+				{
+					"code": "",
+					"label": "Off"
+				},
+				{
+					"code": "",
+					"label": "On"
+				}
+			],
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 24,
+				"quotes": ["(Voice 2 SW) Turns the sound of voice 2 on/off."]
+			}
+		},
+		{
+			"id": "chordVoice3",
+			"cc": 82,
+			"encoding": "step",
+			"options": [
+				{
+					"code": "",
+					"label": "Off"
+				},
+				{
+					"code": "",
+					"label": "On"
+				}
+			],
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 24,
+				"quotes": ["(Voice 3 SW) Turns the sound of voice 3 on/off."]
+			}
+		},
+		{
+			"id": "chordVoice4",
+			"cc": 83,
+			"encoding": "step",
+			"options": [
+				{
+					"code": "",
+					"label": "Off"
+				},
+				{
+					"code": "",
+					"label": "On"
+				}
+			],
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 24,
+				"quotes": ["(Voice 4 SW) Turns the sound of voice 4 on/off."]
+			}
+		}
+	],
+	"ranges": [
+		{
+			"id": "lfoRate",
+			"cc": 3,
+			"min": 0,
+			"max": 255,
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 22,
+				"quotes": [
+					"If “LFO Sync” is “OFF”, the LFO operates at a speed according to the value that’s set (0–255)."
+				]
+			}
+		},
+		{
+			"id": "pulseWidth",
+			"cc": 15,
+			"min": 0,
+			"max": 255,
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 13,
+				"quotes": [
+					"0–255 Sets the pulse width value when PWM SOURCE is “NAn”. When using the “LFO” or “Env” setting, this adjusts the modulation depth."
+				]
+			}
+		},
+		{
+			"id": "filterKybd",
+			"cc": 26,
+			"min": 0,
+			"max": 255,
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 15,
+				"quotes": [
+					"0–255 Changes the filter cutoff point according to the notes played on the keyboard.",
+					"A value of “255” makes the cutoff point perfectly follow the pitch."
+				]
+			}
+		},
+		{
+			"id": "overtone",
+			"cc": 103,
+			"min": 0,
+			"max": 200,
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 31,
+				"quotes": [
+					"0–200 Larger values make the chop pattern effect more intense and emphasize the harmonics. A value of 100 completely chops (mutes) the waveform.",
+					"When the value is greater than 100, the waveform appears on the reverse phase side"
+				]
+			}
+		},
+		{
+			"id": "comb",
+			"cc": 104,
+			"min": 1,
+			"max": 32,
+			"decimals": 1,
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 31,
+				"quotes": ["1.0– 32.0 Sets the number of repetitions for the waveform chop pattern."]
+			}
+		},
+		{
+			"id": "multiply",
+			"cc": 102,
+			"min": 1,
+			"max": 32,
+			"decimals": 1,
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 30,
+				"quotes": [
+					"1.0–32.0 You can synchronize the waveform you created with the ForN parameter to a single wavelength while increasing the playback speed (pitch) to generate sound."
+				]
+			}
+		},
+		{
+			"id": "lfoModDepth",
+			"cc": 17,
+			"min": 0,
+			"max": 255,
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/07-functions-menus-knobs.md",
+				"page": 67,
+				"quotes": [
+					"0–255 Sets the depth of the effect (vibrato or growl) applied to the OSC or FILTER from the LFO section when modulation is used."
+				]
+			}
+		},
+		{
+			"id": "oscBendSens",
+			"cc": 18,
+			"min": 0,
+			"max": 240,
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/07-functions-menus-knobs.md",
+				"page": 67,
+				"quotes": [
+					"0–240 Sets how much the OSC changes the pitch when you operate the pitch bend. (120: ±1oct, 240: ±2oct)"
+				]
+			}
+		},
+		{
+			"id": "filterBendSens",
+			"cc": 27,
+			"min": 0,
+			"max": 255,
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/07-functions-menus-knobs.md",
+				"page": 67,
+				"quotes": [
+					"0–255 Sets how much the cutoff point changes the filter when you operate the pitch bend."
+				]
+			}
+		},
+		{
+			"id": "chordKeyShift2",
+			"cc": 85,
+			"min": -12,
+			"max": 12,
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 24,
+				"quotes": ["(Voice 2 Key Shift) Transposes the key of voice 2 (range: -12–0–12)."]
+			}
+		},
+		{
+			"id": "chordKeyShift3",
+			"cc": 86,
+			"min": -12,
+			"max": 12,
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 24,
+				"quotes": ["(Voice 3 Key Shift) Transposes the key of voice 3 (range: -12–0–12)."]
+			}
+		},
+		{
+			"id": "chordKeyShift4",
+			"cc": 87,
+			"min": -12,
+			"max": 12,
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 24,
+				"quotes": ["(Voice 4 Key Shift) Transposes the key of voice 4 (range: -12–0–12)."]
+			}
+		},
+		{
+			"id": "delayTime",
+			"cc": 90,
+			"min": 1,
+			"max": 740,
+			"unit": "ms",
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 26,
+				"quotes": ["(Time) When Delay Sync is OFF:1–740 (ms)"]
+			}
+		},
+		{
+			"id": "delayLevel",
+			"cc": 92,
+			"min": 0,
+			"max": 255,
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 26,
+				"quotes": ["Use the [DELAY] knob to adjust the volume of the delay sound (d0–d255)."]
+			}
+		},
+		{
+			"id": "reverbLevel",
+			"cc": 91,
+			"min": 0,
+			"max": 255,
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 27,
+				"quotes": ["Turn the [REVERB] knob to adjust the volume of the reverb (r0–r255)."]
+			}
+		},
+		{
+			"id": "reverbTime",
+			"cc": 89,
+			"min": 0,
+			"max": 255,
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 27,
+				"quotes": ["(Time) 0–255 Adjusts the length (time) of reverberation."]
+			}
+		}
+	],
+	"untransmitted": [
+		{
+			"id": "drawForm",
+			"label": "OSC DRAW form (16 steps, −100 to 100)",
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 29,
+				"quotes": [
+					"You can create original waveforms by dividing a single waveform cycle into 16 steps and individually editing the volume for each step.",
+					"The wave height value (from -100 to 100) is shown in the display while you press the [1]–[16] pads."
+				]
+			}
+		},
+		{
+			"id": "chopPattern",
+			"label": "OSC CHOP patterns (16 steps per waveform)",
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 31,
+				"quotes": [
+					"This divides the waveform of a single cycle into 16 steps and sets the pattern (chop pattern) used to cut up the waveform.",
+					"You can set a different chop pattern for each of the four waveforms (square wave, sawtooth wave, sub-oscillator and noise)."
+				]
+			}
+		},
+		{
+			"id": "delayFeedback",
+			"label": "Delay feedback (0–255)",
+			"min": 0,
+			"max": 255,
+			"absentFrom": "FEEDBACK",
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 26,
+				"quotes": ["(Feedback) 0–255 Adjusts the amount of feedback (repetition)."]
+			}
+		},
+		{
+			"id": "delaySync",
+			"label": "Delay sync (Off, On)",
+			"absentFrom": "DELAY SYNC",
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 26,
+				"quotes": ["(Delay Sync) OFF, On Synchronizes the delay time to the tempo."]
+			}
+		},
+		{
+			"id": "arpeggio",
+			"label": "Arpeggiator on, type and rate",
+			"absentFrom": "ARPEGGIO",
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/07-functions-menus-knobs.md",
+				"page": 65,
+				"quotes": [
+					"Turns the arpeggiator on/off.",
+					"Selects the type of phrase played by the arpeggiator.",
+					"Selects the note lengths played by the arpeggiator."
+				]
+			}
+		},
+		{
+			"id": "notePriority",
+			"label": "Note priority (Last, Low)",
+			"absentFrom": "PRIORITY",
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/07-functions-menus-knobs.md",
+				"page": 68,
+				"quotes": ["(Note Priority) LASt, Loľ"]
+			}
+		},
+		{
+			"id": "patternScale",
+			"label": "Pattern scale (step length)",
+			"absentFrom": "SCALE",
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/07-functions-menus-knobs.md",
+				"page": 68,
+				"quotes": ["Sets the length of a single step in the pattern."]
+			}
+		},
+		{
+			"id": "dMotion",
+			"label": "D-MOTION tilt (roll and pitch)",
+			"absentFrom": "MOTION",
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/05-other-useful-functions.md",
+				"page": 55,
+				"quotes": [
+					"The S-1 features D-MOTION, which lets you control the tones according to the angle at which this unit is tilted."
+				]
+			}
+		},
+		{
+			"id": "tempo",
+			"label": "Tempo (read from the S-1’s MIDI clock instead)",
+			"absentFrom": "TEMPO",
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/01-panel-and-playing.md",
+				"page": 11,
+				"quotes": ["Turn the [TEMPO/VALUE] knob to set the tempo."]
+			}
+		}
+	],
+	"dMotion": {
+		"destinations": [
+			{
+				"id": "mod",
+				"code": "Nod",
+				"label": "Mod",
+				"message": "cc",
+				"cc": 1,
+				"shape": "magnitude",
+				"citation": {
+					"doc": "docs/reference/roland-s1-v102/05-other-useful-functions.md",
+					"page": 56,
+					"quotes": [
+						"Nod (Modulation): A cyclical change is applied to the pitch or filter according to how the unit is tilted, just like when MIDI modulation data is received. (The effect is the same for both positive and negative directions.)"
+					]
+				}
+			},
+			{
+				"id": "bend",
+				"code": "P.bnd",
+				"label": "Pitch bend",
+				"message": "pitchBend",
+				"shape": "bipolar",
+				"citation": {
+					"doc": "docs/reference/roland-s1-v102/05-other-useful-functions.md",
+					"page": 56,
+					"quotes": [
+						"P.bnd (Pitch Bend): Tilting this unit applies pitch bend changes to the pitch or to the filter according to how this unit is tilted, just like when MIDI pitch bend data is received."
+					]
+				}
+			},
+			{
+				"id": "pan",
+				"code": "PAn",
+				"label": "Pan",
+				"message": "cc",
+				"cc": 10,
+				"shape": "bipolar",
+				"citation": {
+					"doc": "docs/reference/roland-s1-v102/05-other-useful-functions.md",
+					"page": 56,
+					"quotes": [
+						"PAn (Pan): Changes the left-right stereo position of the sound according to how this unit is tilted, just like when MIDI pan data is received."
+					]
+				}
+			},
+			{
+				"id": "expression",
+				"code": "EXP",
+				"label": "Expression",
+				"message": "cc",
+				"cc": 11,
+				"shape": "negative",
+				"citation": {
+					"doc": "docs/reference/roland-s1-v102/05-other-useful-functions.md",
+					"page": 56,
+					"quotes": [
+						"EXP (Expression): Changes the volume according to how this unit is tilted (only in the negative direction), just like when MIDI expression data is received."
+					]
+				}
+			}
+		],
+		"panelOnly": {
+			"codes": ["FrEq", "rESo", "d.LEv", "r.LEv"],
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/05-other-useful-functions.md",
+				"page": 56,
+				"quotes": [
+					"FrEq (Frequency): Raises or lowers the cutoff point centered on the current value of the [FREQ] knob, according to the tilt of this unit.",
+					"rESo (Resonance): Emphasizes or dampens the frequencies around the cutoff point according to the tilt of this unit, centered on the current value of the [RESO] knob.",
+					"d.LEv (Delay Level): Changes the delay volume according to how this unit is tilted, centered on the current value of the DELAY knob.",
+					"r.LEv (Reverb Level): Changes the reverb volume according to how this unit is tilted, centered on the current value of the REVERB knob."
+				]
+			}
+		}
+	},
+	"facts": [
+		{
+			"id": "polyphony",
+			"value": 4,
+			"shown": "4 voices",
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/08-specs-signal-midi.md",
+				"page": 71,
+				"quotes": ["Maximum Polyphony 4 voices"]
+			}
+		},
+		{
+			"id": "lowPass",
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 15,
+				"quotes": [
+					"This lets you pass the lower frequencies through while cutting the higher frequencies (LPF: Low-Pass Filter).",
+					"At the minimum setting, there is no sound."
+				]
+			}
+		},
+		{
+			"id": "selfOscillation",
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 15,
+				"quotes": [
+					"Also, if you raise the resonance to maximum, the filter oscillates at the cutoff point."
+				]
+			}
+		},
+		{
+			"id": "sustainHidesDecay",
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 19,
+				"quotes": [
+					"When you adjust the [DECAY] knob while the sustain is set to the highest level, the envelope shape doesn’t change."
+				]
+			}
+		},
+		{
+			"id": "modSine",
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 22,
+				"quotes": [
+					"Aside from this, the LFO can also output a sine wave, so that you can control OSC or FILTER when receiving MIDI modulation or pitch bend messages."
+				]
+			}
+		},
+		{
+			"id": "drawNoPwm",
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 29,
+				"quotes": ["* Pulse width modulation (PWM) is not applied."]
+			}
+		},
+		{
+			"id": "chopLimit",
+			"value": 1000,
+			"shown": "1 kHz",
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 31,
+				"quotes": ["Also, if the note frequency exceeds 1 kHz, the OSC CHOP effect is not applied."]
+			}
+		},
+		{
+			"id": "subChop",
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/02-creating-sounds.md",
+				"page": 31,
+				"quotes": [
+					"In the case of sub-oscillator, a chop pattern is applied to the fundamental frequency of the oscillator."
+				]
+			}
+		},
+		{
+			"id": "signalFlow",
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/08-specs-signal-midi.md",
+				"page": 72,
+				"quotes": ["Signal flow"]
+			}
+		},
+		{
+			"id": "delaySyncOrder",
+			"citation": {
+				"doc": "docs/reference/roland-s1-v102/07-functions-menus-knobs.md",
+				"page": 65,
+				"quotes": [
+					"When Delay Sync is ON:Specifies a note length (128, 64t, 128d, ...4t, 8d, 1_4)."
+				]
+			}
+		}
+	]
+}
