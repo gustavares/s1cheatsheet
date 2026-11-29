@@ -7,7 +7,13 @@
  */
 import { midiStore } from '#lib/stores/midi.svelte.js';
 import type { KnownValue } from '#lib/synth/params.js';
-import { applyMidi, createSynthState, pruneSynthState, resetSynthState } from '#lib/synth/state.js';
+import {
+	applyMidi,
+	createSynthState,
+	pruneSynthState,
+	releaseAll,
+	resetSynthState
+} from '#lib/synth/state.js';
 
 class SynthStore {
 	readonly state = createSynthState();
@@ -24,7 +30,8 @@ class SynthStore {
 				resetSynthState(this.state);
 				this.known = {};
 				this.patternAt = null;
-			}
+			},
+			release: () => releaseAll(this.state, performance.now())
 		});
 	}
 

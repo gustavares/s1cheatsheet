@@ -30,7 +30,10 @@
 	import { LfoClock } from '#lib/visualizer/live.js';
 	import { PitchTrack } from '#lib/visualizer/modrate.js';
 	import { viewDef } from '#lib/visualizer/nav.js';
-	import { padGeometry, padMessage, padPosition } from '#lib/visualizer/pad.js';
+	import { padGeometry, padMessage, padPosition, padRest } from '#lib/visualizer/pad.js';
+	import type { PadTarget } from '#lib/visualizer/settings.js';
+	import type { VizView } from '#lib/visualizer/nav.js';
+	import { untrack } from 'svelte';
 	import {
 		createSpectrogramState,
 		createSpectrumState,
@@ -52,7 +55,7 @@
 	import { createViewStates, drawSynthView, viewReadout } from '#lib/visualizer/views/index.js';
 	import { drawFilterOnSpectrum } from '#lib/visualizer/views/filter.js';
 	import { placeholder, readValue, type Reading } from '#lib/synth/params.js';
-	import { clockBpm, clockPosition, lastNote } from '#lib/synth/state.js';
+	import { clockBpm, clockPosition, expireSilentInput, lastNote } from '#lib/synth/state.js';
 	import ParamStrip from './viz/ParamStrip.svelte';
 	import SetHere from './viz/SetHere.svelte';
 	import SourceStrip from './viz/SourceStrip.svelte';
@@ -123,6 +126,8 @@
 	const pad = { x: 0, y: 0, held: false, trail: [] as { x: number; y: number }[] };
 	let lastPadSend = 0;
 	let lastSent: Record<'x' | 'y', string> = { x: '', y: '' };
+	/** Targets the pad has moved away from rest on the S-1 (they must be put back). Plain. */
+	let padMoved: Partial<Record<PadTarget, true>> = {};
 	let surfaceRef: Surface | null = null;
 
 	function closeVisualizer() {
@@ -143,14 +148,61 @@
 		lastPadSend = now;
 		if (!midiOn || previewStore.on) return;
 		for (const axis of ['x', 'y'] as const) {
-			const msg = padMessage(vizStore.settings.pad[axis], pad[axis], midiStore.channel);
+			const target = vizStore.settings.pad[axis];
+			const msg = padMessage(target, pad[axis], midiStore.channel);
 			if (!msg) continue;
 			const key = msg.join(',');
 			if (key === lastSent[axis] && !force) continue;
 			lastSent[axis] = key;
-			midiStore.send(msg);
+			if (!midiStore.send(msg)) continue;
+			if (key === padRest(target, midiStore.channel)?.join(',')) delete padMoved[target];
+			else padMoved[target] = true;
 		}
 	}
+
+	/**
+	 * Puts back on the S-1 whatever the pad moved (no bend, no mod, centre pan, full expression)
+	 * and centres the puck: on leaving the view, closing, Preview, a new axis target, or unlatching.
+	 */
+	function restPad() {
+		for (const target of Object.keys(padMoved) as PadTarget[]) {
+			const msg = padRest(target, midiStore.channel);
+			if (msg) midiStore.send(msg);
+		}
+		padMoved = {};
+		lastSent = { x: '', y: '' };
+		pad.x = 0;
+		pad.y = 0;
+		pad.held = false;
+		pad.trail = [];
+	}
+
+	let previousView: VizView | null = null;
+	$effect(() => {
+		const current = view;
+		if (previousView === 'dmotion' && current !== 'dmotion') untrack(restPad);
+		previousView = current;
+	});
+	let padState = { targets: '', latch: false, preview: false };
+	$effect(() => {
+		// Put the pad back on: a new axis target (the old one returns to rest), Latch turned
+		// off, or Preview taking over.
+		const next = {
+			targets: `${vizStore.settings.pad.x},${vizStore.settings.pad.y}`,
+			latch: vizStore.settings.pad.latch,
+			preview: previewStore.on
+		};
+		untrack(() => {
+			const prev = padState;
+			padState = next;
+			const changed =
+				(prev.targets !== '' && prev.targets !== next.targets) ||
+				(prev.latch && !next.latch) ||
+				(!prev.preview && next.preview);
+			if (changed && !pad.held) restPad();
+		});
+	});
+	$effect(() => () => untrack(restPad));
 
 	function padMove(px: number, py: number) {
 		const s = surfaceRef;
@@ -245,6 +297,9 @@
 		const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 		const detector = new PitchDetector(8192);
+		// While Preview plays, the drills still score the real input (at the publishing rate).
+		const realDetector = new PitchDetector(8192);
+		let realData: Float32Array<ArrayBuffer> | null = null;
 		const levels = new LevelHistory(12, 0.005);
 		const pitchTrack = new PitchTrack();
 		const lfoClock = new LfoClock();
@@ -359,6 +414,24 @@
 				if (vizStore.live) vizStore.live = null;
 			}
 
+			if (preview) {
+				const real = audioStore.status === 'running' ? audioStore.scope : null;
+				if (!real) {
+					if (vizStore.live) vizStore.live = null;
+				} else if (now - lastLivePublish > 100) {
+					lastLivePublish = now;
+					const sr = real.context.sampleRate;
+					if (realData?.length !== real.fftSize) realData = new Float32Array(real.fftSize);
+					real.getFloatTimeDomainData(realData);
+					const realPitch = realDetector.detect(realData, sr);
+					const win = scopeWindow(realData, sr, realPitch?.period ?? null, vizStore.cycles);
+					vizStore.live = captureLive(realData, win, realPitch, sr);
+				}
+			} else {
+				// No note-off comes from an S-1 that has gone quiet (cable pulled, power off).
+				expireSilentInput(synthStore.state, now);
+			}
+
 			const synth = preview ? previewStore.state : synthStore.state;
 			const read = preview ? previewRead : liveRead;
 			const values = valuesFrom(read);
@@ -395,6 +468,7 @@
 				clock,
 				settings: vizStore.settings,
 				midiConnected: midiStore.status === 'connected',
+				midiOutput: midiStore.status === 'connected' && midiStore.outputReady,
 				reducedMotion: reduced.matches
 			};
 
@@ -500,6 +574,8 @@
 			observer.disconnect();
 			surfaceRef = null;
 			vizStore.live = null;
+			// Preview has no controls once the panel is gone (the faceplate hidden): stop it.
+			previewStore.disable();
 		};
 	});
 </script>
@@ -522,6 +598,7 @@
 				: canvasLabel}
 			tabindex={view === 'dmotion' ? 0 : undefined}
 			onkeydown={onStageKey}
+			onblur={() => view === 'dmotion' && !vizStore.settings.pad.latch && restPad()}
 		>
 			<canvas
 				bind:this={canvas}

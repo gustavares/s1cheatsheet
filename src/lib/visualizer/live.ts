@@ -96,15 +96,20 @@ export function chordOf(f: FrameInput): ChordSettings {
 /** How long a released note keeps sounding in the model: the envelope's release, about −40 dB. */
 export const releaseMs = (e: EnvelopeModel) => Math.min(8000, e.release * 1000 * 1.6);
 
+/**
+ * The four voices now. Note Priority (menu n.Pri, set on screen) applies only while ENV TRG is LFO
+ * or Gate: with Gate+Trig the S-1 always gives the last note priority (manual p.21).
+ */
 export function liveVoices(f: FrameInput): (Voice | null)[] {
 	const env = envelopeModel(f.values);
+	const gateTrig = decodeChoice('envTrigger', f.values[29] ?? 0) === 2;
 	return allocateVoices(
 		f.synth.notes,
 		f.now,
 		polyModeOf(f),
 		releaseMs(env),
 		chordOf(f),
-		f.settings.notePriority
+		gateTrig ? 'last' : f.settings.notePriority
 	);
 }
 

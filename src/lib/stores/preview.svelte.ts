@@ -7,6 +7,7 @@
  * sends nothing over MIDI, drills don't score it, and it's silent unless you choose Listen.
  */
 import { choiceValue } from '#lib/synth/params.js';
+import { delayModel } from '#lib/synth/model.js';
 import { createSynthState, setValue, type NoteSpan } from '#lib/synth/state.js';
 import { paramsFromValues, scheduleVoice } from '#lib/synth/voice.js';
 import {
@@ -64,6 +65,15 @@ export const PREVIEW_PATCH: Readonly<Record<number, number>> = {
 	104: 0,
 	107: 0
 };
+
+/**
+ * The knobs the stand-in voice actually plays: the source levels, FREQ/RESO/ENV, A/D/S/R and the
+ * delay and reverb. The rest (LFO, OSC DRAW/CHOP, SUB OCT, PWM, KYBD, AMP, ENV TRG, CHORUS,
+ * POLY) only move the drawings.
+ */
+export const PREVIEW_AUDIBLE: readonly number[] = [
+	19, 20, 21, 23, 74, 71, 24, 73, 75, 30, 72, 92, 90, 91, 89
+];
 
 export const PREVIEW_BPM = 112;
 const STEP_TICKS = 6;
@@ -150,10 +160,13 @@ class PreviewStore {
 		dr.connect(fbRL).connect(dl);
 		dl.connect(mix, 0, 0);
 		dr.connect(mix, 0, 1);
-		// Reverb: a generated decaying stereo noise response.
+		// Reverb: a generated decaying stereo noise response. A merger input is mono, so the
+		// stereo reverb and the merged dry/delay meet on a stereo gain instead.
+		const sum = ctx.createGain();
+		mix.connect(sum);
 		const revSend = ctx.createGain();
 		const reverb = ctx.createConvolver();
-		bus.connect(revSend).connect(reverb).connect(mix);
+		bus.connect(revSend).connect(reverb).connect(sum);
 
 		const scope = ctx.createAnalyser();
 		scope.fftSize = SCOPE_FFT_SIZE;
@@ -166,14 +179,14 @@ class PreviewStore {
 		const left = ctx.createAnalyser();
 		const right = ctx.createAnalyser();
 		left.fftSize = right.fftSize = 2048;
-		mix.connect(scope);
-		mix.connect(spectrum);
-		mix.connect(split);
+		sum.connect(scope);
+		sum.connect(spectrum);
+		sum.connect(split);
 		split.connect(left, 0);
 		split.connect(right, 1);
 		const out = ctx.createGain();
 		out.gain.value = this.listen ? 0.8 : 0;
-		mix.connect(out).connect(ctx.destination);
+		sum.connect(out).connect(ctx.destination);
 
 		Object.assign(this, { scope, spectrum, stereo: { left, right } });
 		this.#bus = bus;
@@ -209,6 +222,11 @@ class PreviewStore {
 		this.#bus = null;
 		this.#out = null;
 		this.#feedback = [];
+		this.#delayL = null;
+		this.#delayR = null;
+		this.#delaySend = null;
+		this.#reverb = null;
+		this.#reverbSend = null;
 		this.on = false;
 		this.#startPerf = 0;
 		this.state.notes = [];
@@ -240,9 +258,9 @@ class PreviewStore {
 	#updateEffects(ctx: AudioContext) {
 		const v = this.values;
 		const settings = vizStore.settings;
-		const stepS = 60 / PREVIEW_BPM / 4;
-		// SHIFT + DELAY time: 1–740 ms (or, synced, roughly an eighth); feedback is set on screen.
-		const time = settings.delaySync ? stepS * 2 : (1 + (739 * (v[90] ?? 64)) / 127) / 1000;
+		// The same repeats the Effects view draws: DELAY TIME, or its note length when synced.
+		const delay = delayModel(v, settings.delayFeedback, settings.delaySync, PREVIEW_BPM);
+		const time = Math.min(1.99, delay.ms / 1000);
 		const now = ctx.currentTime;
 		this.#delayL?.delayTime.setTargetAtTime(time, now, 0.05);
 		this.#delayR?.delayTime.setTargetAtTime(time, now, 0.05);
@@ -277,6 +295,8 @@ class PreviewStore {
 		const p = paramsFromValues(
 			Object.fromEntries(Object.entries(this.values).map(([k, v]) => [k, v]))
 		);
+		// After the tab was throttled, skip what was missed rather than play it all at once.
+		while (this.#nextTime < ctx.currentTime - 0.05) this.#advance(stepS);
 		while (this.#nextTime < ctx.currentTime + LOOKAHEAD) {
 			const item = PHRASE[this.#index];
 			const at = this.#nextTime;
@@ -295,10 +315,15 @@ class PreviewStore {
 				this.state.notes.push(span);
 			}
 			if (this.state.notes.length > 256) this.state.notes.splice(0, this.state.notes.length - 256);
-			this.#nextTime += item.steps * stepS;
-			this.#tick += item.steps * STEP_TICKS;
-			this.#index = (this.#index + 1) % PHRASE.length;
+			this.#advance(stepS);
 		}
+	}
+
+	#advance(stepS: number) {
+		const item = PHRASE[this.#index];
+		this.#nextTime += item.steps * stepS;
+		this.#tick += item.steps * STEP_TICKS;
+		this.#index = (this.#index + 1) % PHRASE.length;
 	}
 }
 

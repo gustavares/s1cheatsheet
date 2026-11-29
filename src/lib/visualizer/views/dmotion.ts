@@ -46,7 +46,7 @@ export function drawDMotion(s: Surface, f: FrameInput, channel: number) {
 	ctx.fillRect(0, 0, s.width, s.height);
 	const g = padGeometry(s.width, s.height, dpr);
 	const { pad } = f.ui;
-	const sending = f.midiConnected && !f.preview;
+	const sending = f.midiOutput && !f.preview;
 	const puck = sending ? C.midi : C.preview;
 	const X = (x: number) => g.x + ((x + 1) / 2) * g.size;
 	const Y = (y: number) => g.y + ((1 - y) / 2) * g.size;
@@ -117,7 +117,13 @@ export function drawDMotion(s: Surface, f: FrameInput, channel: number) {
 	const sideX = g.x + g.size + 16 * dpr;
 	const room = s.width - sideX - 8 * dpr;
 	const lines: { text: string; color: string; bold?: boolean }[] = [];
-	const via = sending ? 'sent' : f.preview ? 'preview, not sent' : 'not sent: Connect S-1';
+	const via = sending
+		? 'sent'
+		: f.preview
+			? 'preview, not sent'
+			: f.midiConnected
+				? 'not sent: pick the S-1’s MIDI output'
+				: 'not sent: Connect S-1';
 	lines.push({
 		text: `X ${pad.x >= 0 ? '+' : '−'}${Math.abs(pad.x).toFixed(2)} → ${sentText(tx, pad.x, channel)}`,
 		color: puck,

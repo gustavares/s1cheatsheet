@@ -9,6 +9,7 @@ import {
 	delayTaps,
 	drawValue,
 	envelopeAxis,
+	envelopeCutoff,
 	envelopeLevel,
 	envelopeModel,
 	envelopeShape,
@@ -56,15 +57,39 @@ describe('the filter model', () => {
 		expect(filterModel({ 71: 64 }).selfOscillating).toBe(false);
 	});
 
-	it('opens by the envelope in octaves and follows the keyboard with KYBD', () => {
-		const m = filterModel({ 74: 30, 24: 127, 26: 127 });
-		expect(m.envOctaves).toBeCloseTo(6, 9);
-		expect(modulatedCutoff(m, 1, 0) / m.cutoff).toBeCloseTo(64, 6);
+	it('sweeps the cutoff with the envelope exactly as voice.ts schedules it', () => {
+		// FREQ 40, ENV full, SUSTAIN 0: a big sweep, as in a plucked bass.
+		const values = { 74: 40, 24: 127, 73: 30, 75: 70, 30: 0, 72: 60 };
+		const m = filterModel(values);
+		const e = envelopeModel(values);
+		const base = m.cutoff;
+		const peak = base * 2 ** m.envOctaves;
+		const held = base * 2 ** (m.envOctaves * e.sustain);
+		expect(envelopeCutoff(m, e, 0, null)).toBeCloseTo(base, 6);
+		// linearRampToValueAtTime(peak, attack): linear in Hz.
+		expect(envelopeCutoff(m, e, e.attack / 2, null)).toBeCloseTo(base + (peak - base) / 2, 6);
+		expect(envelopeCutoff(m, e, e.attack, null)).toBeCloseTo(peak, 6);
+		// setTargetAtTime(held, attack, decay / 3).
+		const t = e.attack + e.decay / 3;
+		expect(envelopeCutoff(m, e, t, null)).toBeCloseTo(held + (peak - held) * Math.exp(-1), 4);
+		// setTargetAtTime(base, max(gate, attack), release / 3) from wherever it had got to.
+		const gate = e.attack + e.decay;
+		const atGate = envelopeCutoff(m, e, gate, null);
+		const r = gate + e.release / 3;
+		expect(envelopeCutoff(m, e, r, gate)).toBeCloseTo(base + (atGate - base) * Math.exp(-1), 4);
+		// No envelope depth: the cutoff stays put.
+		const flat = filterModel({ 74: 40 });
+		expect(envelopeCutoff(flat, e, e.attack, null)).toBe(flat.cutoff);
+	});
+
+	it('adds the LFO and the keyboard as octaves on top (the page’s model)', () => {
+		const m = filterModel({ 74: 30, 25: 127, 26: 127 });
 		// KYBD 255 (CC 127): an octave up the keyboard is an octave up the cutoff.
-		expect(modulatedCutoff(m, 0, 0, 12) / m.cutoff).toBeCloseTo(2, 6);
-		expect(modulatedCutoff(filterModel({ 74: 30 }), 0, 0, 12)).toBeCloseTo(m.cutoff, 6);
+		expect(modulatedCutoff(m, m.cutoff, 0, 12) / m.cutoff).toBeCloseTo(2, 6);
+		expect(modulatedCutoff(m, m.cutoff, 1, 0) / m.cutoff).toBeCloseTo(4, 6);
+		expect(modulatedCutoff(filterModel({ 74: 30 }), m.cutoff, 1, 12)).toBeCloseTo(m.cutoff, 6);
 		// Never past the top of the audio band.
-		expect(modulatedCutoff(filterModel({ 74: 127, 24: 127 }), 1, 0)).toBe(24000);
+		expect(modulatedCutoff(m, 20000, 1, 24)).toBe(24000);
 	});
 });
 

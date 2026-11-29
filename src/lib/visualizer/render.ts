@@ -226,8 +226,11 @@ export function drawSpectrum(s: Surface, frame: SpectrumFrame, state: SpectrumSt
 	for (let x = 0; x < w; x++) {
 		const fa = logFrequency(x / w, SPECTRUM_MIN_HZ, fMax);
 		const fb = logFrequency((x + 1) / w, SPECTRUM_MIN_HZ, fMax);
-		const v = bandLevel(db, binHz, fa, fb);
-		const prev = smoothed[x];
+		// The analyser reports silent bins as −Infinity: hold them at the floor, or the smoothing
+		// would compute −∞ − −∞ = NaN and the column would never draw again.
+		const level = bandLevel(db, binHz, fa, fb);
+		const v = Number.isFinite(level) ? level : minDb;
+		const prev = Number.isFinite(smoothed[x]) ? smoothed[x] : minDb;
 		smoothed[x] = v > prev ? v : prev + (v - prev) * 0.22;
 		peaks[x] = Math.max(peaks[x] - 0.45, smoothed[x]);
 	}

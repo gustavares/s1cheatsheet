@@ -67,11 +67,15 @@ export interface SynthState {
 	program: number | null;
 	/** When anything (including Active Sensing) last arrived from the S-1. */
 	heardAt: number | null;
+	/** When the S-1's Active Sensing last arrived (it sends it while connected). */
+	sensingAt: number | null;
 	performance: PerformanceState;
 }
 
 const PPQN = 24;
 const CLOCK_TIMEOUT_MS = 600;
+/** Active Sensing comes at least every 300 ms; this long without it means the S-1 is gone. */
+const SENSING_TIMEOUT_MS = 1000;
 const HISTORY_MS = 12000;
 const MAX_HISTORY = 2000;
 const MAX_NOTES = 512;
@@ -95,6 +99,7 @@ export function createSynthState(): SynthState {
 		patternAt: null,
 		program: null,
 		heardAt: null,
+		sensingAt: null,
 		performance: { bend: 0, mod: 0, pan: 64, expression: 127, at: null }
 	};
 }
@@ -114,20 +119,31 @@ export function clockBpm(clock: ClockState, now: number): number | null {
 
 /**
  * Position in ticks since Start at `now` (the first tick after Start is 0), interpolated since
- * the last tick; null unless the clock is running after a Start.
+ * the last tick; null unless the clock is running after a Start. Ticks stamped later than `now`
+ * don't count yet: this page sends its clock ahead of time, with Web MIDI timestamps.
  */
 export function clockPosition(clock: ClockState, now: number): number | null {
-	const { lastTickAt, times } = clock;
 	if (!clock.playing) return null;
+	const { times } = clock;
+	let future = 0;
+	let lastAt: number | null = null;
+	for (let i = times.length - 1; i >= 0; i--) {
+		if (times[i] > now) future++;
+		else {
+			lastAt = times[i];
+			break;
+		}
+	}
+	const ticks = clock.ticks - future;
 	// After Start, before the first tick: the downbeat (unless no clock ever follows).
-	if (clock.ticks === 0) {
-		const since = lastTickAt ?? clock.startedAt;
+	if (ticks <= 0) {
+		const since = lastAt ?? clock.startedAt;
 		return since !== null && now - since <= CLOCK_TIMEOUT_MS ? 0 : null;
 	}
-	if (lastTickAt === null || now - lastTickAt > CLOCK_TIMEOUT_MS) return null;
+	if (lastAt === null || now - lastAt > CLOCK_TIMEOUT_MS) return null;
 	const perTick =
 		times.length > 1 ? (times[times.length - 1] - times[0]) / (times.length - 1) : 1000 / 48;
-	return clock.ticks - 1 + Math.min(1, Math.max(0, (now - lastTickAt) / perTick));
+	return ticks - 1 + Math.min(1, Math.max(0, (now - lastAt) / perTick));
 }
 
 function onRealtime(clock: ClockState, status: number, at: number) {
@@ -163,14 +179,16 @@ function noteOn(
 	source: ValueSource
 ) {
 	noteOff(state, note, at);
-	const clock = source === 'in' ? state.clockIn : state.clockOut;
+	// Its own clock first, then the other one (the S-1 may follow this page's clock).
+	const [own, other] =
+		source === 'in' ? [state.clockIn, state.clockOut] : [state.clockOut, state.clockIn];
 	const span: NoteSpan = {
 		note,
 		velocity,
 		on: at,
 		off: null,
 		source,
-		tick: clockPosition(clock, at) ?? clockPosition(state.clockIn, at)
+		tick: clockPosition(own, at) ?? clockPosition(other, at)
 	};
 	state.held.set(note, span);
 	state.notes.push(span);
@@ -180,6 +198,16 @@ function noteOn(
 /** Ends every held note (All Notes Off, All Sound Off, a lost connection). */
 export function releaseAll(state: SynthState, at: number) {
 	for (const note of [...state.held.keys()]) noteOff(state, note, at);
+}
+
+/**
+ * The S-1 sends Active Sensing while it's connected. When it stops (cable pulled, power off),
+ * no note-off will come for the notes still held, so they end where the sensing stopped.
+ */
+export function expireSilentInput(state: SynthState, now: number) {
+	if (state.sensingAt === null || now - state.sensingAt <= SENSING_TIMEOUT_MS) return;
+	releaseAll(state, state.sensingAt + 300);
+	state.sensingAt = null;
 }
 
 /** Records a CC value with where it came from (Preview's knobs and on-screen settings too). */
@@ -211,6 +239,7 @@ export function applyMidi(
 	if (data.length < 1) return;
 	const status = data[0];
 	if (source === 'in') state.heardAt = at;
+	if (status === 0xfe && source === 'in') state.sensingAt = at;
 	if (status >= 0xf8) {
 		onRealtime(source === 'in' ? state.clockIn : state.clockOut, status, at);
 		return;

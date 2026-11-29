@@ -25,6 +25,7 @@ function frame(messages: number[][] = [], now = 1000): FrameInput {
 		clock: { bpm: null, position: null },
 		settings: defaultSettings(),
 		midiConnected: true,
+		midiOutput: true,
 		reducedMotion: false
 	};
 }

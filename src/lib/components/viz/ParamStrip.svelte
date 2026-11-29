@@ -16,7 +16,7 @@
 		placeholder,
 		type ChoiceDef
 	} from '#lib/synth/params.js';
-	import { previewStore } from '#lib/stores/preview.svelte.js';
+	import { PREVIEW_AUDIBLE, previewStore } from '#lib/stores/preview.svelte.js';
 	import { synthStore } from '#lib/stores/synth.svelte.js';
 	import { vizStore } from '#lib/stores/viz.svelte.js';
 
@@ -89,7 +89,10 @@
 	<div class="params" class:params--preview={preview}>
 		{#if preview}
 			<div class="params__head">
-				<span>Preview knobs — they shape the stand-in voice, nothing is sent to the S-1</span>
+				<span
+					>Preview knobs, never sent to the S-1. ♪ = the stand-in voice plays it; the rest only move
+					the drawings.</span
+				>
 				<button type="button" class="params__reset" onclick={() => previewStore.reset()}>
 					Reset
 				</button>
@@ -98,7 +101,16 @@
 				{#each ccs as cc (cc)}
 					{@const def = CHOICE_BY_CC.get(cc)}
 					<label class="knob">
-						<span class="knob__name">{ccName(cc)}</span>
+						<span
+							class="knob__name"
+							title={PREVIEW_AUDIBLE.includes(cc)
+								? 'Heard in the stand-in voice'
+								: 'Moves the drawings only: the stand-in voice doesn’t have it'}
+							>{ccName(cc)}{#if PREVIEW_AUDIBLE.includes(cc)}<span
+									class="knob__audible"
+									aria-label="(heard)">♪</span
+								>{/if}</span
+						>
 						{#if def}
 							<select
 								value={choiceIndex(valueOf(cc), def.options.length, def.encoding)}
@@ -271,6 +283,11 @@
 		min-inline-size: 0;
 		font-size: 0.66rem;
 		color: #cbd5e1;
+	}
+
+	.knob__audible {
+		margin-inline-start: 0.2rem;
+		color: #fbbf24;
 	}
 
 	.knob__name {

@@ -57,6 +57,8 @@ export interface ParameterValue {
 export interface MidiListener {
 	message: (data: ArrayLike<number>, at: number, direction: 'in' | 'out') => void;
 	reset: () => void;
+	/** The input went away or changed: notes it held will get no note-off. */
+	release?: () => void;
 }
 
 const S1_PORT_NAME = /\bS-1\b/i;
@@ -287,6 +289,7 @@ class MidiStore {
 		const input = this.#access?.inputs.get(this.inputId) ?? null;
 		const usable = input && input.state === 'connected' ? input : null;
 		if (usable === this.#boundInput) return;
+		if (this.#boundInput) for (const listener of this.#listeners) listener.release?.();
 		this.#unbindInput();
 		if (usable) {
 			usable.onmidimessage = this.#handleMessage;

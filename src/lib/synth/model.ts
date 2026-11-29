@@ -2,8 +2,10 @@
  * @file model.ts
  * @description The curves the synth-section views draw from knob values. Roland publishes no
  * Hz, ms or dB scale for the S-1's knobs, so these are models and every view says so:
- * - filter and envelope: exactly the page's stand-in voice (voice.ts, what Preview plays and the
- *   drills render): two Web Audio low-pass biquads and `setTargetAtTime` envelope segments;
+ * - filter, envelope and the envelope's sweep of the cutoff: exactly the page's stand-in voice
+ *   (voice.ts, what Preview plays and the drills render): two Web Audio low-pass biquads, a
+ *   linear ramp and `setTargetAtTime` segments. The LFO's and the keyboard's pull on the cutoff
+ *   are this page's own model (the stand-in voice has neither);
  * - oscillator: the manual's own drawings of the source mixer, OSC DRAW (STEP / SLOPE, MULTIPLY)
  *   and OSC CHOP (OVERTONE, COMB) on pp. 14 and 29–31;
  * - LFO: the six WAVE FORM shapes (p.5) and, with LFO Sync on, the note lengths of p.22 at the
@@ -107,12 +109,13 @@ export function filterResponseDb(
 }
 
 /**
- * Cutoff moved by the envelope (`env` 0–1), the LFO (`lfo` −1…1) and the keyboard
- * (`semitones` from the pivot), as octave offsets the way voice.ts applies its envelope.
+ * Cutoff moved by the LFO (`lfo` −1…1) and the keyboard (`semitones` from the pivot), as octave
+ * offsets from `hz` (the cutoff the envelope has reached, see `envelopeCutoff`). This part is
+ * the page's model: the stand-in voice has no LFO or keyboard follow.
  */
-export function modulatedCutoff(m: FilterModel, env: number, lfo: number, semitones = 0): number {
-	const octaves = m.envOctaves * env + m.lfoOctaves * lfo + (semitones / 12) * m.kybd;
-	return Math.max(10, Math.min(24000, m.cutoff * Math.pow(2, octaves)));
+export function modulatedCutoff(m: FilterModel, hz: number, lfo: number, semitones = 0): number {
+	const octaves = m.lfoOctaves * lfo + (semitones / 12) * m.kybd;
+	return Math.max(10, Math.min(24000, hz * Math.pow(2, octaves)));
 }
 
 // ── Envelope ─────────────────────────────────────────────────────────────────
@@ -140,6 +143,33 @@ export const releaseStart = (e: EnvelopeModel, gate: number | null) =>
 function heldLevel(e: EnvelopeModel, t: number): number {
 	if (t < e.attack) return e.attack > 0 ? t / e.attack : 1;
 	return e.sustain + (1 - e.sustain) * Math.exp(-(t - e.attack) / (e.decay / 3));
+}
+
+/**
+ * Where the envelope has the cutoff `t` seconds after note-on (`gate`: when the note was
+ * released), exactly as voice.ts schedules it: a linear ramp in Hz from the cutoff to its peak
+ * (ENV octaves up) over the attack, then towards the held cutoff (ENV × SUSTAIN octaves up) with
+ * time constant decay ÷ 3, then back to the cutoff with time constant release ÷ 3.
+ */
+export function envelopeCutoff(
+	m: FilterModel,
+	e: EnvelopeModel,
+	t: number,
+	gate: number | null,
+	sampleRate = MODEL_SAMPLE_RATE
+): number {
+	const top = sampleRate * 0.45;
+	const base = Math.min(m.cutoff, top);
+	if (!(m.envOctaves > 0) || t < 0) return base;
+	const peak = Math.min(base * Math.pow(2, m.envOctaves), top);
+	const held = Math.min(base * Math.pow(2, m.envOctaves * e.sustain), top);
+	const beforeRelease = (u: number) =>
+		u < e.attack
+			? base + (peak - base) * (u / e.attack)
+			: held + (peak - held) * Math.exp(-(u - e.attack) / (e.decay / 3));
+	const tr = releaseStart(e, gate);
+	if (t < tr) return beforeRelease(t);
+	return base + (beforeRelease(tr) - base) * Math.exp(-(t - tr) / (e.release / 3));
 }
 
 /** Envelope level 0–1 at `t` seconds after note-on; `gate` is when the note was released. */

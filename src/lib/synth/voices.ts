@@ -2,8 +2,8 @@
  * @file voices.ts
  * @description Which of the S-1's four voices (manual p.71: "Maximum Polyphony 4 voices") play
  * which notes, from the notes seen over MIDI and the POLY mode (CC 80, p.24):
- * - Mono: one voice, the last note held (Note Priority "Last", the menu's other choice "Low";
- *   with ENV TRG Gate+Trig the S-1 always gives the last note priority);
+ * - Mono: one voice, the note held by priority: "Last" or "Low" (menu n.Pri). The caller picks
+ *   it: with ENV TRG on Gate+Trig the S-1 always gives the last note priority (p.21);
  * - Unison: every voice on that note ("stacks multiple tones");
  * - Poly: a voice per note, up to four;
  * - Chord: voice 1 plays the note, voices 2–4 the note plus their Key Shift (CC 85–87), each

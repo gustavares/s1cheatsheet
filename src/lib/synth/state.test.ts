@@ -4,6 +4,7 @@ import {
 	clockBpm,
 	clockPosition,
 	createSynthState,
+	expireSilentInput,
 	lastNote,
 	pruneSynthState,
 	resetSynthState
@@ -116,6 +117,48 @@ describe('the S-1’s MIDI clock', () => {
 		expect(clockPosition(s.clockIn, 1 + 12 * tick)).toBeCloseTo(12, 6);
 		applyMidi(s, [0xfc], 400, 'in', CH);
 		expect(clockPosition(s.clockIn, 401)).toBeNull();
+	});
+});
+
+describe('clocks sent ahead of time', () => {
+	it('count only ticks that have happened (the page schedules its clock with look-ahead)', () => {
+		const s = createSynthState();
+		const tick = 1000 / 48;
+		// The browser sequencer: Start and 24 ticks queued at once, timestamped into the future.
+		applyMidi(s, [0xfa], 1000, 'out', CH);
+		for (let i = 0; i < 24; i++) applyMidi(s, [0xf8], 1000 + i * tick, 'out', CH);
+		expect(clockPosition(s.clockOut, 1000 + 6 * tick + 1)).toBeCloseTo(6, 0);
+		expect(clockPosition(s.clockOut, 1000 + 12 * tick + 1)).toBeCloseTo(12, 0);
+	});
+
+	it('place the S-1’s own notes by the page’s clock when the S-1 follows it', () => {
+		const s = createSynthState();
+		const tick = 1000 / 48;
+		applyMidi(s, [0xfa], 0, 'out', CH);
+		for (let i = 0; i < 13; i++) applyMidi(s, [0xf8], i * tick, 'out', CH);
+		applyMidi(s, [S, 60, 100], 12 * tick + 1, 'in', CH);
+		expect(s.notes[0].tick).toBeCloseTo(12, 0);
+	});
+});
+
+describe('a lost S-1', () => {
+	it('ends held notes once its Active Sensing stops', () => {
+		const s = createSynthState();
+		applyMidi(s, [0xfe], 0, 'in', CH);
+		applyMidi(s, [S, 60, 100], 100, 'in', CH);
+		applyMidi(s, [0xfe], 250, 'in', CH);
+		expireSilentInput(s, 900);
+		expect(s.held.size).toBe(1);
+		expireSilentInput(s, 1400);
+		expect(s.held.size).toBe(0);
+		expect(s.notes[0].off).toBe(550);
+	});
+
+	it('leaves notes alone when sensing never arrived', () => {
+		const s = createSynthState();
+		applyMidi(s, [S, 60, 100], 100, 'in', CH);
+		expireSilentInput(s, 99999);
+		expect(s.held.size).toBe(1);
 	});
 });
 

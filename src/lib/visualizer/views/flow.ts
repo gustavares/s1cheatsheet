@@ -139,15 +139,17 @@ export function drawFlow(s: Surface, f: FrameInput) {
 		ctx.save();
 		ctx.lineJoin = 'round';
 		ctx.lineCap = 'round';
-		if (!st.active) {
-			ctx.setLineDash([1.5 * dpr, 4 * dpr]);
-			ctx.strokeStyle = alpha(C.unknown, 0.35);
-			ctx.lineWidth = dpr;
-			ctx.stroke(path);
-		} else if (!st.known && !isAudio) {
+		// Unknown first: a route behind an unknown switch (PWM SRC, AMP, ENV TRG) or depth is
+		// dashed, not drawn as switched off.
+		if (!st.known) {
 			ctx.setLineDash([5 * dpr, 4 * dpr]);
 			ctx.strokeStyle = alpha(C.unknown, 0.85);
 			ctx.lineWidth = 1.3 * dpr;
+			ctx.stroke(path);
+		} else if (!st.active) {
+			ctx.setLineDash([1.5 * dpr, 4 * dpr]);
+			ctx.strokeStyle = alpha(C.unknown, 0.35);
+			ctx.lineWidth = dpr;
 			ctx.stroke(path);
 		} else {
 			const hex = isAudio ? (audioOn ? C.audio : C.ink) : color;
@@ -171,8 +173,7 @@ export function drawFlow(s: Surface, f: FrameInput) {
 		if (
 			edge.kind === 'mod' &&
 			edge.port !== 'trigger' &&
-			st.active &&
-			(strength > 0.02 || !st.known) &&
+			(!st.known || (st.active && strength > 0.02)) &&
 			!labelled.has(key)
 		) {
 			labelled.add(key);

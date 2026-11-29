@@ -73,6 +73,8 @@ export interface FrameInput {
 	clock: ClockFrame;
 	settings: VizSettings;
 	midiConnected: boolean;
+	/** An S-1 output port is selected and connected: messages sent from the page arrive. */
+	midiOutput: boolean;
 	reducedMotion: boolean;
 }
 

@@ -26,6 +26,8 @@ import {
 	filterResponseDb,
 	KYBD_PIVOT_NOTE,
 	modulatedCutoff,
+	envelopeCutoff,
+	envelopeModel,
 	type FilterModel
 } from '#lib/synth/model.js';
 import { isLive } from '#lib/synth/params.js';
@@ -52,12 +54,19 @@ export interface FilterState {
 
 export const createFilterState = (): FilterState => ({ spectrum: null });
 
-/** Where the cutoff is right now: the newest voice's envelope, the LFO and that voice's note. */
+/**
+ * Where the cutoff is right now: the newest voice's envelope sweep (as the stand-in voice
+ * schedules it), then the LFO and that voice's note (the page's model).
+ */
 export function cutoffNow(f: FrameInput, m: FilterModel): { hz: number; moving: boolean } {
 	const voice = newestVoice(liveVoices(f));
-	const env = voice ? envelopeNow(f, voice, f.lfo).level : 0;
+	let hz = m.cutoff;
+	if (voice) {
+		const en = envelopeNow(f, voice, f.lfo);
+		hz = envelopeCutoff(m, envelopeModel(f.values), en.t, en.gate);
+	}
 	const semitones = voice ? voice.note - KYBD_PIVOT_NOTE : 0;
-	const hz = modulatedCutoff(m, env, f.lfo.value, semitones);
+	hz = modulatedCutoff(m, hz, f.lfo.value, semitones);
 	return { hz, moving: Math.abs(hz - m.cutoff) / m.cutoff > 0.01 };
 }
 
@@ -98,7 +107,9 @@ function drawSpectrum(
 		const i0 = Math.max(1, Math.floor(fa / binHz));
 		const i1 = Math.min(freq.length - 1, Math.max(i0, Math.ceil(fb / binHz)));
 		for (let i = i0; i <= i1; i++) if (freq[i] > v) v = freq[i];
-		const prev = st.spectrum[c];
+		// Silent bins come back as −Infinity; −∞ − −∞ would turn the column into NaN for good.
+		if (!Number.isFinite(v)) v = audio.minDb - 20;
+		const prev = Number.isFinite(st.spectrum[c]) ? st.spectrum[c] : v;
 		st.spectrum[c] = v > prev ? v : prev + (v - prev) * 0.25;
 		if (st.spectrum[c] > top) top = st.spectrum[c];
 	}
