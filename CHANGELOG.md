@@ -8,7 +8,7 @@ Dates are the day a release reached the site, in UTC. Releases before 0.13.0 wer
 
 ## [0.13.0] - 2026-12-01 - What's new page
 
-The version pill in the header now shows the cheat sheet's own version and opens this release log. ([#13](https://github.com/gustavares/s1cheatsheet/issues/13))
+The version pill in the header now shows the cheat sheet's own version and opens this release log. ([#14](https://github.com/gustavares/s1cheatsheet/pull/14), closes [#13](https://github.com/gustavares/s1cheatsheet/issues/13))
 
 ### Added
 
