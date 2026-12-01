@@ -1,0 +1,19 @@
+# Agent instructions
+
+Conventions for coding agents (and people) working on the Roland S-1 cheat sheet.
+
+## Every pull request ships a version
+
+Every push to `main` deploys the site, and the version pill in its header shows the `version` in `package.json`. So every pull request bumps the version and describes the change in `CHANGELOG.md`, in the same PR:
+
+1. Run `npm run bump -- patch` for a fix, `minor` for a feature, `major` for a big rethink. It updates `package.json` and `package-lock.json` and starts a dated entry at the top of `CHANGELOG.md`.
+2. Replace its TODOs: a short title, one or two sentences on what changed for someone using the cheat sheet, and one `- ` line per change under `### Added`, `### Changed` or `### Fixed`.
+3. Link the issue the PR closes, and the pull request itself once it's open: `[#N](https://github.com/gustavares/s1cheatsheet/pull/N)`.
+
+The format is in README.md under "Releases". The What's new page (`/changelog/`) renders the file, so only a summary paragraph and flat lists with `code`, **bold** and links are allowed.
+
+## Before you open a pull request
+
+Run `npm run check`, `npm test` and `npm run lint`. `npm run check` fails until the version, the lockfile and the newest `CHANGELOG.md` entry agree, and while a branch changes anything without a newer version than `origin/main`.
+
+Shortcuts, lessons, MIDI and visualizer facts are checked against the Roland S-1 Owner's Manual by the validators in `npm run check`; see `.gemini/skills/s1-reference/SKILL.md` before editing `src/lib/data/`.
