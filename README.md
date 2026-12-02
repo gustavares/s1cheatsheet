@@ -87,7 +87,9 @@ Pushing to `main` deploys to GitHub Pages through [`.github/workflows/deploy.yml
 
 ## Releases
 
-The version pill in the header is the `version` in [`package.json`](./package.json), and it opens the **What's new** page (`/changelog/`), which renders [`CHANGELOG.md`](./CHANGELOG.md). Every push to `main` deploys the site, so **every pull request bumps the version and adds an entry**, in the same PR:
+The version pill in the header is the `version` in [`package.json`](./package.json), and it opens the **What's new** page (`/changelog/`), which renders [`CHANGELOG.md`](./CHANGELOG.md). Every push to `main` deploys the site, so **every pull request that changes more than documentation bumps the version and adds an entry**, in the same PR. A pull request that only touches documentation needs neither (see **Documentation-only changes** below).
+
+To release a change:
 
 ```sh
 # patch: a fix · minor: a feature · major: a big rethink
@@ -109,7 +111,8 @@ One or two sentences on what changed for someone using the cheat sheet. ([#15](h
 - **Format:** `## [MAJOR.MINOR.PATCH] - YYYY-MM-DD - Title`, an optional one-paragraph summary, then `### Added`, `Changed`, `Deprecated`, `Removed`, `Fixed` or `Security`, each with flat `- ` items. Inline `code`, **bold** and `[links](https://…)` work; the page shows nothing else, so anything else (nested lists, tables, an `Unreleased` section) fails the check.
 - **Links:** `[#15](…/pull/15)` for the pull request (add it once the PR is open), `[#14](…/issues/14)` for an issue, ``[`abc1234`](…/commit/<sha>)`` for a commit. The page shows them as chips.
 - **Dates** are the day the release reaches the site, in UTC. If a pull request waits, update the date when it merges.
-- **Checks:** `npm run check` starts with `npm run validate:changelog` ([`scripts/validate-changelog.mjs`](./scripts/validate-changelog.mjs); the rules are unit-tested in [`src/lib/changelog/`](./src/lib/changelog/)). It fails when `package.json`, `package-lock.json` and the newest entry disagree, when an entry is malformed or still has a TODO, when versions skip or go backwards, or when your branch changes anything compared to `origin/main` without a newer version. Fixing wording in `CHANGELOG.md` alone needs no bump. Set `CHANGELOG_BASE` to compare against another branch; where there's none (a shallow clone), that step is skipped and the output says so.
+- **Checks:** `npm run check` starts with `npm run validate:changelog` ([`scripts/validate-changelog.mjs`](./scripts/validate-changelog.mjs); the rules are unit-tested in [`src/lib/changelog/`](./src/lib/changelog/)). It fails when `package.json`, `package-lock.json` and the newest entry disagree, when an entry is malformed or still has a TODO, when versions skip or go backwards, or when your branch changes anything besides documentation compared to `origin/main` without a newer version. Set `CHANGELOG_BASE` to compare against another branch; where there's none (a shallow clone), that step is skipped and the output says so.
+- **Documentation-only changes** need no bump and no entry. Documentation is any Markdown file outside `src/` and `static/` (`README.md`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `CHANGELOG.md` wording, `.github/pull_request_template.md`, the agent skills) and anything under `docs/`. If a branch also touches any other file, it needs a bump, and the check names the files that do. Markdown under `src/` or `static/` ships with the site, so it counts as a change.
 - If two pull requests take the same version, the second to merge bumps again past the first.
 
 ---

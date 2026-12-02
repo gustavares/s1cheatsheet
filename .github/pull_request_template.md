@@ -4,7 +4,9 @@
 
 ## Release
 
-- [ ] Version bumped with `npm run bump -- patch|minor|major` (every merge to `main` deploys the site)
+<!-- Every merge to main deploys the site. Skip both boxes if this only touches documentation (Markdown outside src/ and static/, or docs/). -->
+
+- [ ] Version bumped with `npm run bump -- patch|minor|major`
 - [ ] `CHANGELOG.md` entry written for players, linking the issue and this pull request
 
 ## Checks

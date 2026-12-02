@@ -1,6 +1,7 @@
 /**
  * @file bump-version.mjs
- * @description `npm run bump -- <patch|minor|major>`: the release step every pull request takes.
+ * @description `npm run bump -- <patch|minor|major>`: the release step every pull request that
+ * changes more than documentation takes.
  * Bumps `version` in package.json and package-lock.json and starts a dated CHANGELOG.md entry
  * with TODOs, which `npm run check` refuses until you've described the change.
  *   patch: a fix · minor: a feature or anything else you'd announce · major: a big rethink

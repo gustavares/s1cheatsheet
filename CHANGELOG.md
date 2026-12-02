@@ -2,11 +2,11 @@
 
 What changed in the Roland S-1 Interactive Cheat Sheet, newest first. The site shows this file as its [What's new](https://gustavares.github.io/s1cheatsheet/changelog/) page, and the version pill in its header is the `version` in `package.json`.
 
-Every merge to `main` deploys the site, so every merge gets its own version and an entry here: run `npm run bump -- patch` (a fix), `minor` (a feature) or `major`, then fill in the entry it starts. `npm run check` fails until the two agree. The format is described in the [README](./README.md#releases).
+Every merge to `main` deploys the site, so every merge that changes more than documentation gets its own version and an entry here: run `npm run bump -- patch` (a fix), `minor` (a feature) or `major`, then fill in the entry it starts. `npm run check` fails until the two agree. Documentation-only changes need neither. The format is described in the [README](./README.md#releases).
 
 Dates are the day a release reached the site, in UTC. Releases before 0.13.0 were numbered afterwards, one per deploy in the git history.
 
-## [0.13.0] - 2026-12-01 - What's new page
+## [0.13.0] - 2026-12-02 - What's new page
 
 The version pill in the header now shows the cheat sheet's own version and opens this release log. ([#14](https://github.com/gustavares/s1cheatsheet/pull/14), closes [#13](https://github.com/gustavares/s1cheatsheet/issues/13))
 
@@ -14,7 +14,7 @@ The version pill in the header now shows the cheat sheet's own version and opens
 
 - **What's new** page with every release, its date, what changed and links to the pull request, issue or commit behind it. On a phone the versions are a row of chips; on a wide screen they're a list beside the notes.
 - A dot on the version pill when the site has changed since your last visit. Releases you haven't seen yet are marked **New**.
-- Release checks in `npm run check`: `package.json`, `package-lock.json` and the newest entry in `CHANGELOG.md` have to name the same version, and a branch that changes anything has to bump it. `npm run bump -- minor` bumps the version and starts the entry.
+- Release checks in `npm run check`: `package.json`, `package-lock.json` and the newest entry in `CHANGELOG.md` have to name the same version, and a branch that changes anything besides documentation has to bump it. `npm run bump -- minor` bumps the version and starts the entry.
 
 ### Changed
 

@@ -6,7 +6,7 @@
 
 ## Project conventions
 
-Read [AGENTS.md](./AGENTS.md). In short: every pull request runs `npm run bump -- patch|minor|major` and describes the change in `CHANGELOG.md`, and `npm run check`, `npm test` and `npm run lint` pass before it's opened.
+Read [AGENTS.md](./AGENTS.md). In short: every pull request that changes more than documentation runs `npm run bump -- patch|minor|major` and describes the change in `CHANGELOG.md`, and `npm run check`, `npm test` and `npm run lint` pass before it's opened.
 
 ---
 

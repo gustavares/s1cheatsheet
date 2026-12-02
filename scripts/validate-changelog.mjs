@@ -7,10 +7,12 @@
  * 2. Releases go newest first, one bump at a time, dated in order, with no TODOs left by
  *    `npm run bump`, and `#12`-style links point at this repository (`checks.js`).
  * 3. package.json, package-lock.json and the newest release name the same version.
- * 4. Every merge to main deploys, so a branch that changes anything compared to main has to
- *    carry a newer version than main, and keep main's releases. Editing only CHANGELOG.md
- *    needs no bump. The base is `origin/main` (set CHANGELOG_BASE to change it); without it
- *    (no remote, a shallow clone) this step is skipped and says so.
+ * 4. Every merge to main deploys, so a branch that changes anything besides documentation
+ *    compared to main has to carry a newer version than main, and keep main's releases.
+ *    Documentation is Markdown outside src/ and static/, and anything under docs/
+ *    (`isDocsPath`): a branch that only touches it needs no bump. The base is `origin/main`
+ *    (set CHANGELOG_BASE to change it); without it (no remote, a shallow clone) this step is
+ *    skipped and says so.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -80,7 +82,7 @@ if (!mergeBase || !basePackage) {
 	problems.push(...bump.problems);
 	bumpNote = {
 		unchanged: `no changes compared to ${BASE}`,
-		'notes-only': `only ${CHANGELOG} changed compared to ${BASE}, so no bump needed`,
+		'docs-only': `only documentation changed compared to ${BASE}, so no bump needed`,
 		bumped: `bumped from ${baseVersion} on ${BASE}`,
 		'not-bumped': `not bumped from ${baseVersion} on ${BASE}`,
 		skipped: `bump check skipped (no comparable version on ${BASE})`

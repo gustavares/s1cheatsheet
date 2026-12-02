@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import changelogSource from '../../../CHANGELOG.md?raw';
 import { version as packageVersion } from '../../../package.json';
 import { REPO_URL } from '../site.js';
-import { addDays, checkBump, checkReleases, checkVersions, linksPullRequest } from './checks.js';
+import {
+	addDays,
+	checkBump,
+	checkReleases,
+	checkVersions,
+	isDocsPath,
+	linksPullRequest
+} from './checks.js';
 import { parseChangelog, type Release } from './markdown.js';
 
 const REPO = 'gustavares/s1cheatsheet';
@@ -196,6 +203,48 @@ describe('checkVersions', () => {
 	});
 });
 
+describe('isDocsPath', () => {
+	it('counts Markdown outside the shipped app, and everything under docs/', () => {
+		for (const file of [
+			'README.md',
+			'AGENTS.md',
+			'CLAUDE.md',
+			'GEMINI.md',
+			'CHANGELOG.md',
+			'NOTES.MD',
+			'docs/reference/README.md',
+			'docs/reference/sources.json',
+			'docs/images/panel.png',
+			'.github/pull_request_template.md',
+			'.github/ISSUE_TEMPLATE/bug.md',
+			'.gemini/skills/s1-reference/SKILL.md'
+		]) {
+			expect(isDocsPath(file), file).toBe(true);
+		}
+	});
+
+	it('leaves out everything the site or the checks run on', () => {
+		for (const file of [
+			'src/routes/+page.svelte',
+			'src/lib/data/tips.json',
+			'src/lib/data/notes.md',
+			'static/robots.txt',
+			'static/help.md',
+			'package.json',
+			'package-lock.json',
+			'vite.config.ts',
+			'scripts/validate-changelog.mjs',
+			'.github/workflows/deploy.yml',
+			'.gemini/settings.json',
+			'LICENSE',
+			'mydocs/notes.txt',
+			'README.md.orig'
+		]) {
+			expect(isDocsPath(file), file).toBe(false);
+		}
+	});
+});
+
 describe('checkBump', () => {
 	const current = releases(['0.13.0', '2026-12-01', 'x'], ['0.12.0', '2026-11-29', 'y']);
 	const base = {
@@ -211,9 +260,53 @@ describe('checkBump', () => {
 			problems: []
 		});
 		expect(checkBump({ ...base, version: '0.12.0', changed: ['CHANGELOG.md'] })).toEqual({
-			status: 'notes-only',
+			status: 'docs-only',
 			problems: []
 		});
+	});
+
+	it('passes a branch that only changes documentation, without a bump', () => {
+		const docs = [
+			'README.md',
+			'AGENTS.md',
+			'CLAUDE.md',
+			'GEMINI.md',
+			'CHANGELOG.md',
+			'docs/reference/README.md',
+			'docs/reference/sources.json',
+			'.github/pull_request_template.md',
+			'.gemini/skills/s1-reference/SKILL.md'
+		];
+		expect(checkBump({ ...base, version: '0.12.0', changed: docs })).toEqual({
+			status: 'docs-only',
+			problems: []
+		});
+		// Bumping anyway is fine too.
+		expect(
+			checkBump({
+				...base,
+				version: '0.13.0',
+				changed: ['README.md', 'CHANGELOG.md', 'package.json', 'package-lock.json']
+			}).status
+		).toBe('bumped');
+	});
+
+	it('still wants a bump when anything besides documentation changes, and names it', () => {
+		const { status, problems } = checkBump({
+			...base,
+			version: '0.12.0',
+			changed: ['README.md', 'docs/reference/README.md', 'src/lib/site.js', 'AGENTS.md']
+		});
+		expect(status).toBe('not-bumped');
+		expect(problems).toHaveLength(1);
+		expect(problems[0].message).toMatch(
+			/changes 1 file besides documentation \(src\/lib\/site\.js\), but its version 0\.12\.0/
+		);
+		for (const file of ['src/lib/data/notes.md', 'static/help.md', '.gemini/settings.json']) {
+			expect(checkBump({ ...base, version: '0.12.0', changed: [file] }).status, file).toBe(
+				'not-bumped'
+			);
+		}
 	});
 
 	it('passes a branch that bumped past the base', () => {
@@ -231,31 +324,42 @@ describe('checkBump', () => {
 
 	it('fails a branch that changes something but keeps (or lowers) the version', () => {
 		for (const version of ['0.12.0', '0.11.1']) {
-			const { status, problems } = checkBump({ ...base, version, changed: ['README.md'] });
+			const { status, problems } = checkBump({
+				...base,
+				version,
+				changed: ['src/routes/+page.svelte']
+			});
 			expect(status).toBe('not-bumped');
 			expect(problems).toHaveLength(1);
 			expect(problems[0].file).toBe('package.json');
 			expect(problems[0].message).toMatch(
 				new RegExp(
-					`changes 1 file \\(README\\.md\\), but its version ${version} isn’t newer than 0\\.12\\.0 on origin/main`
+					`changes 1 file besides documentation \\(src/routes/\\+page\\.svelte\\), but its version ${version} isn’t newer than 0\\.12\\.0 on origin/main`
 				)
 			);
 			expect(problems[0].message).toMatch(/npm run bump -- patch/);
 		}
 		const many = checkBump({ ...base, version: '0.12.0', changed: ['a', 'b', 'c', 'd'] });
-		expect(many.problems[0].message).toMatch(/changes 4 files \(a, b, c, …\)/);
+		expect(many.problems[0].message).toMatch(
+			/changes 4 files besides documentation \(a, b, c, …\)/
+		);
 	});
 
-	it('wants every release on the base to stay', () => {
-		const { problems } = checkBump({
-			...base,
-			version: '0.13.0',
-			changed: ['x'],
-			baseReleases: ['0.12.0', '0.11.1']
-		});
-		expect(problems.map((p) => p.message)).toEqual([
-			'0.11.1 is released on origin/main but missing from CHANGELOG.md: released entries stay'
-		]);
+	it('wants every release on the base to stay, even on a docs-only branch', () => {
+		for (const [version, changed] of [
+			['0.13.0', ['x']],
+			['0.12.0', ['CHANGELOG.md']]
+		] as const) {
+			const { problems } = checkBump({
+				...base,
+				version,
+				changed,
+				baseReleases: ['0.12.0', '0.11.1']
+			});
+			expect(problems.map((p) => p.message)).toEqual([
+				'0.11.1 is released on origin/main but missing from CHANGELOG.md: released entries stay'
+			]);
+		}
 	});
 
 	it('skips the comparison when a version isn’t one', () => {

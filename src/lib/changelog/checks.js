@@ -7,8 +7,9 @@
  *    not in the future, with no TODOs left from `npm run bump`, and inline Markdown the page
  *    can render. `#12`-style links point at this repository's pull request or issue 12.
  * 2. Versions: package.json, package-lock.json and the newest release agree.
- * 3. Bump: a branch that changes anything compared to main carries a newer version than main
- *    (fixing wording in CHANGELOG.md alone doesn't need one), and keeps main's releases.
+ * 3. Bump: a branch that changes anything besides documentation compared to main carries a
+ *    newer version than main, and keeps main's releases. Documentation (`isDocsPath`) never
+ *    reaches the site, so a branch that only touches it needs no new version.
  */
 
 import { BUMP_KINDS, bumpKind, bumpVersion, compareVersions, parseVersion } from './semver.js';
@@ -196,14 +197,31 @@ export function checkVersions({ packageVersion, lockVersions, newest }) {
 }
 
 /**
- * `skipped`: a version on either side isn't MAJOR.MINOR.PATCH (`checkVersions` reports this
- * branch's; the base's is the base's problem).
- * @typedef {'unchanged' | 'notes-only' | 'bumped' | 'not-bumped' | 'skipped'} BumpStatus
+ * Whether a file is documentation, which never reaches the site: Markdown anywhere except
+ * `src/` and `static/` (whose files the site ships), and anything under `docs/` (the pinned
+ * manual manifest and its notes, read only by the validators). CHANGELOG.md counts too:
+ * rewording an entry needs no new version, and a new entry without a bump still fails
+ * `checkVersions`.
+ * @param {string} file A path relative to the repository root, with forward slashes (as git
+ *   prints it).
+ * @returns {boolean}
+ */
+export function isDocsPath(file) {
+	if (file.startsWith('docs/')) return true;
+	return /\.md$/i.test(file) && !/^(src|static)\//.test(file);
+}
+
+/**
+ * `docs-only`: every changed file is documentation (`isDocsPath`). `skipped`: a version on
+ * either side isn't MAJOR.MINOR.PATCH (`checkVersions` reports this branch's; the base's is
+ * the base's problem).
+ * @typedef {'unchanged' | 'docs-only' | 'bumped' | 'not-bumped' | 'skipped'} BumpStatus
  */
 
 /**
  * The rule that keeps every merge on its own version: the site deploys on every push to main,
- * so a branch that changes anything has to carry a newer version than main does.
+ * so a branch that changes anything besides documentation has to carry a newer version than
+ * main does.
  * @param {object} input
  * @param {string} input.version package.json's version on this branch.
  * @param {string} input.baseRef The branch compared against, e.g. `origin/main`.
@@ -223,15 +241,16 @@ export function checkBump({ version, baseRef, baseVersion, changed, releases, ba
 		}));
 
 	if (changed.length === 0) return { status: 'unchanged', problems };
-	if (changed.every((file) => file === 'CHANGELOG.md')) return { status: 'notes-only', problems };
+	const shipped = changed.filter((file) => !isDocsPath(file));
+	if (shipped.length === 0) return { status: 'docs-only', problems };
 	if (!parseVersion(version) || !parseVersion(baseVersion)) return { status: 'skipped', problems };
 	if (compareVersions(version, baseVersion) > 0) return { status: 'bumped', problems };
 
-	const sample = changed.slice(0, 3).join(', ') + (changed.length > 3 ? ', …' : '');
+	const sample = shipped.slice(0, 3).join(', ') + (shipped.length > 3 ? ', …' : '');
 	problems.push({
 		file: 'package.json',
 		message:
-			`this branch changes ${changed.length} file${changed.length === 1 ? '' : 's'} (${sample}), but its version ${version} isn’t newer than ${baseVersion} on ${baseRef}. ` +
+			`this branch changes ${shipped.length} file${shipped.length === 1 ? '' : 's'} besides documentation (${sample}), but its version ${version} isn’t newer than ${baseVersion} on ${baseRef}. ` +
 			'Every merge to main deploys the site, so it gets its own version: run `npm run bump -- patch` (a fix), `minor` (a feature) or `major`, then describe the change in CHANGELOG.md.'
 	});
 	return { status: 'not-bumped', problems };
