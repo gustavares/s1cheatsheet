@@ -2,13 +2,17 @@
  * @file audio.svelte.ts
  * @description Opt-in audio input for the Visualizer (the S-1 is a USB audio interface).
  *
- * Nothing is requested until `start()` runs from a click. The input only feeds two
- * AnalyserNodes and, while something records, capture taps (`startCapture`); it is never
- * connected to the speakers (no monitoring, no feedback).
+ * Nothing is requested until `start()` runs from a click. The input feeds the AnalyserNodes and,
+ * while something records, capture taps (`startCapture`). It reaches the speakers only through
+ * Monitor (`setMonitor`, audio/monitor.ts): off by default, remembered in this browser, and only
+ * for an input named S-1. The S-1's USB audio carries its own sound and never what the computer
+ * plays into it (that goes to MIX OUT only, manual p.72), so it can't loop back; any other input
+ * may be a microphone, which would feed back.
  * Browser processing (echo cancellation, noise suppression, auto gain) is switched off so the
  * analysers see the S-1's real waveform.
  */
 import { createCapture, type AudioCapture, type CaptureOptions } from '#lib/audio/capture.js';
+import { MonitorRoute } from '#lib/audio/monitor.js';
 
 export type AudioStatus =
 	| 'idle'
@@ -33,6 +37,37 @@ export const SPECTRUM_FFT_SIZE = 8192;
 export const MIN_DECIBELS = -100;
 export const MAX_DECIBELS = -10;
 
+const MONITOR_KEY = 's1-audio-monitor-v1';
+
+/** Monitor's remembered choice (best effort: private windows simply start with it off). */
+function loadMonitor(): boolean {
+	try {
+		return typeof localStorage !== 'undefined' && localStorage.getItem(MONITOR_KEY) === 'true';
+	} catch {
+		return false;
+	}
+}
+
+function saveMonitor(on: boolean) {
+	try {
+		localStorage.setItem(MONITOR_KEY, String(on));
+	} catch {
+		// storage blocked or full: the choice just isn't remembered
+	}
+}
+
+function inputsOf(all: MediaDeviceInfo[]): AudioDeviceInfo[] {
+	return all
+		.filter(
+			(d) => d.kind === 'audioinput' && d.deviceId !== 'default' && d.deviceId !== 'communications'
+		)
+		.map((d, i) => ({ deviceId: d.deviceId, label: d.label || `Audio input ${i + 1}` }));
+}
+
+/** Chrome and Edge list the output the computer plays through as "Default - <name>". */
+const isS1Output = (d: MediaDeviceInfo) =>
+	d.kind === 'audiooutput' && d.deviceId === 'default' && S1_DEVICE_LABEL.test(d.label);
+
 class AudioInputStore {
 	open = $state(false);
 	status = $state<AudioStatus>('idle');
@@ -42,6 +77,13 @@ class AudioInputStore {
 	deviceLabel = $state('');
 	sampleRate = $state(0);
 	channelCount = $state(0);
+	/**
+	 * Monitor: play the S-1's input through this computer's audio output. Off by default, since
+	 * you may already hear the S-1 on its PHONES or MIX OUT; remembered in this browser.
+	 */
+	monitor = $state(loadMonitor());
+	/** The computer's sound output is the S-1 itself (only Chrome and Edge say). */
+	outputIsS1 = $state(false);
 
 	/** Read by the canvas renderer every frame (deliberately not reactive). */
 	scope: AnalyserNode | null = null;
@@ -56,6 +98,8 @@ class AudioInputStore {
 	#generation = 0;
 	/** Capture taps currently recording; reconnected when the input changes. */
 	#taps: AudioWorkletNode[] = [];
+	/** The input → speakers branch, made the first time Monitor plays. */
+	#monitorRoute: MonitorRoute | null = null;
 
 	get isRunning(): boolean {
 		return this.status === 'running';
@@ -63,6 +107,11 @@ class AudioInputStore {
 
 	get s1Selected(): boolean {
 		return S1_DEVICE_LABEL.test(this.deviceLabel);
+	}
+
+	/** The input is playing through the speakers: Monitor is on and the running input is the S-1. */
+	get monitoring(): boolean {
+		return this.monitor && this.status === 'running' && this.s1Selected;
 	}
 
 	/**
@@ -118,9 +167,27 @@ class AudioInputStore {
 	}
 
 	/**
+	 * Turns Monitor on or off, and remembers it. Call it straight from the click: turning it on
+	 * resumes the AudioContext before anything else, while the browser still counts the click as
+	 * permission to play sound. While the input isn't running, it's only the choice for next time
+	 * (`start()` makes the AudioContext in a click too).
+	 */
+	setMonitor(on: boolean) {
+		const ctx = this.#ctx;
+		if (on && ctx && ctx.state !== 'running' && ctx.state !== 'closed') {
+			void ctx.resume().catch(() => undefined);
+		}
+		this.monitor = on;
+		saveMonitor(on);
+		this.#routeMonitor();
+	}
+
+	/**
 	 * Starts recording the raw input: every channel, no processing, never routed to the speakers.
-	 * Resolves to null when the input isn't running. Recording follows the input if the device
-	 * changes, and ends (keeping what was captured) when the Visualizer closes.
+	 * Taps hang off the input itself, not off Monitor's branch, so a take holds the input once
+	 * whether Monitor is on or not. Resolves to null when the input isn't running. Recording
+	 * follows the input if the device changes, and ends (keeping what was captured) when the
+	 * Visualizer closes.
 	 */
 	async startCapture(options: CaptureOptions = {}): Promise<AudioCapture | null> {
 		const ctx = this.#ctx;
@@ -142,10 +209,15 @@ class AudioInputStore {
 		}
 	}
 
-	/** Closes the Visualizer: stops the tracks, disconnects the analysers, closes the AudioContext. */
+	/**
+	 * Closes the Visualizer: stops the tracks, disconnects the analysers and Monitor, closes the
+	 * AudioContext. Monitor's choice stays for next time.
+	 */
 	stop() {
 		this.#generation++;
 		this.#taps = [];
+		this.#monitorRoute?.close();
+		this.#monitorRoute = null;
 		this.#teardownStream();
 		if (typeof navigator !== 'undefined') {
 			navigator.mediaDevices?.removeEventListener('devicechange', this.#onDeviceChange);
@@ -169,6 +241,7 @@ class AudioInputStore {
 		this.deviceLabel = '';
 		this.sampleRate = 0;
 		this.channelCount = 0;
+		this.outputIsS1 = false;
 	}
 
 	async #openStream(deviceId?: string) {
@@ -216,7 +289,8 @@ class AudioInputStore {
 			this.#splitter.connect(right, 1);
 			this.stereo = { left, right };
 		}
-		// Analysers only: never connected to ctx.destination, so nothing reaches the speakers.
+		// Analysers and taps only: none of them is connected to ctx.destination. The speakers get
+		// the input only through Monitor's own branch (#routeMonitor, below).
 		this.#source.connect(this.scope);
 		this.#source.connect(this.spectrum);
 		this.#source.connect(this.#splitter);
@@ -230,12 +304,26 @@ class AudioInputStore {
 		this.channelCount = settings.channelCount ?? 0;
 		this.status = 'running';
 		this.message = '';
+		this.#routeMonitor();
 		await this.#refreshDevices();
+	}
+
+	/**
+	 * Connects Monitor's branch to the input while `monitoring` (made on first use, so with
+	 * Monitor off the graph is exactly as without it), and fades it out and disconnects it
+	 * otherwise.
+	 */
+	#routeMonitor() {
+		const ctx = this.#ctx;
+		const input = this.monitoring ? this.#source : null;
+		if (ctx && input) (this.#monitorRoute ??= new MonitorRoute(ctx)).play(input);
+		else this.#monitorRoute?.play(null);
 	}
 
 	#teardownStream() {
 		this.#source?.disconnect();
 		this.#source = null;
+		this.#monitorRoute?.play(null);
 		if (this.#stream) {
 			for (const track of this.#stream.getTracks()) {
 				track.removeEventListener('ended', this.#onTrackEnded);
@@ -246,18 +334,16 @@ class AudioInputStore {
 	}
 
 	async #listInputs(): Promise<AudioDeviceInfo[]> {
-		const all = await navigator.mediaDevices.enumerateDevices();
-		return all
-			.filter(
-				(d) =>
-					d.kind === 'audioinput' && d.deviceId !== 'default' && d.deviceId !== 'communications'
-			)
-			.map((d, i) => ({ deviceId: d.deviceId, label: d.label || `Audio input ${i + 1}` }));
+		return inputsOf(await navigator.mediaDevices.enumerateDevices());
 	}
 
 	async #refreshDevices(): Promise<AudioDeviceInfo[]> {
-		const list = await this.#listInputs();
-		if (this.open) this.devices = list;
+		const all = await navigator.mediaDevices.enumerateDevices();
+		const list = inputsOf(all);
+		if (this.open) {
+			this.devices = list;
+			this.outputIsS1 = all.some(isS1Output);
+		}
 		return list;
 	}
 
