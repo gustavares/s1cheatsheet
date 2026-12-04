@@ -295,13 +295,24 @@ class AudioInputStore {
 		this.#source.connect(this.spectrum);
 		this.#source.connect(this.#splitter);
 		for (const tap of this.#taps) this.#source.connect(tap);
-		if (ctx.state === 'suspended') await ctx.resume();
-
+		// Named along with the connection, before any wait: Monitor goes by the name, so it must
+		// never be another input's.
 		const settings = track?.getSettings() ?? {};
 		this.deviceId = settings.deviceId ?? deviceId ?? '';
 		this.deviceLabel = track?.label ?? '';
-		this.sampleRate = ctx.sampleRate;
 		this.channelCount = settings.channelCount ?? 0;
+		if (ctx.state === 'suspended') {
+			try {
+				await ctx.resume();
+			} catch (err) {
+				if (this.#stream === stream) throw err;
+			}
+			// A newer switch, Stop or an unplug replaced this input while the context resumed (Stop
+			// closes the context, which rejects the resume): leave things as they made them.
+			if (this.#stream !== stream) return;
+		}
+
+		this.sampleRate = ctx.sampleRate;
 		this.status = 'running';
 		this.message = '';
 		this.#routeMonitor();

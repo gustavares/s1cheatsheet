@@ -3,8 +3,9 @@
  * @description A fake Web Audio graph and a fake S-1 for the unit tests (nothing in the app
  * imports this). Nodes remember their connections, so a test can follow every path from the
  * input to the speakers; gains keep their automation; contexts resume and close like the
- * browser's. `fakeMediaDevices` stands in for `navigator.mediaDevices` with an S-1, a
- * microphone, or both, and `fakeStorage` for `localStorage`.
+ * browser's, and can hold a resume back to test what happens while it waits.
+ * `fakeMediaDevices` stands in for `navigator.mediaDevices` with an S-1, a microphone, or both,
+ * and `fakeStorage` for `localStorage`.
  */
 
 export class FakeNode {
@@ -121,6 +122,13 @@ export class FakeAudioContext {
 	readonly destination: FakeNode;
 	readonly audioWorklet = { addModule: async () => undefined };
 	resumeCalls = 0;
+	/**
+	 * Makes resume() wait for `settleResumes()` instead of settling at once. 'browsers': `state`
+	 * stays as it is until then, as in Chrome, Firefox and Safari. 'spec': `state` turns
+	 * 'running' inside the call, as the Web Audio spec's text has it.
+	 */
+	holdResumes: 'browsers' | 'spec' | null = null;
+	readonly #held: { resolve: () => void; reject: (error: DOMException) => void }[] = [];
 
 	constructor(options: AudioContextOptions = {}) {
 		this.options = options;
@@ -147,12 +155,26 @@ export class FakeAudioContext {
 
 	resume() {
 		this.resumeCalls++;
-		if (this.state !== 'closed') this.state = 'running';
-		return Promise.resolve();
+		if (!this.holdResumes) {
+			if (this.state !== 'closed') this.state = 'running';
+			return Promise.resolve();
+		}
+		if (this.holdResumes === 'spec' && this.state !== 'closed') this.state = 'running';
+		return new Promise<void>((resolve, reject) => this.#held.push({ resolve, reject }));
 	}
 
+	/** Settles the resumes held back by `holdResumes` in one go, oldest first: the context runs. */
+	settleResumes() {
+		if (this.state !== 'closed') this.state = 'running';
+		for (const { resolve } of this.#held.splice(0)) resolve();
+	}
+
+	/** Like Chrome, rejects a resume that's still waiting. */
 	close() {
 		this.state = 'closed';
+		for (const { reject } of this.#held.splice(0)) {
+			reject(new DOMException('AudioContext is closed.', 'InvalidStateError'));
+		}
 		return Promise.resolve();
 	}
 

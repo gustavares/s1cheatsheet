@@ -6,6 +6,16 @@ Every merge to `main` deploys the site, so every merge that changes more than do
 
 Dates are the day a release reached the site, in UTC. Releases before 0.13.0 were numbered afterwards, one per deploy in the git history.
 
+## [0.14.1] - 2026-12-04 - Safer input switching
+
+Switching the Visualizer's audio input while your browser is still starting audio now always ends on the input that's really connected, and **Monitor** only ever plays the S-1. ([#16](https://github.com/gustavares/s1cheatsheet/pull/16), a follow-up to [#15](https://github.com/gustavares/s1cheatsheet/pull/15))
+
+### Fixed
+
+- **Monitor** can't mistake a microphone for the S-1 when you switch inputs while your browser is still starting audio: the input's name now changes the moment the input does.
+- Pressing **Stop** while an input switch is still starting no longer ends in an error.
+- Unplugging the S-1 while an input switch is still starting now shows it as disconnected, and the Visualizer picks up again when you plug it back in (before, it looked as if it were still running).
+
 ## [0.14.0] - 2026-12-04 - Monitor the S-1
 
 Hear the S-1 through your computer while you use the cheat sheet: turn on **Monitor** next to the Visualizer's audio input. ([#15](https://github.com/gustavares/s1cheatsheet/pull/15))
