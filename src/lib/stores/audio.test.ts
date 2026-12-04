@@ -1,7 +1,8 @@
 /**
  * Monitor in the audio store, on a fake Web Audio graph (testing/webaudio.ts): off by default with
  * nothing on the speakers, the S-1 played straight to them when it's on, never a microphone,
- * never twice into a take, and the AudioContext resumed inside the click.
+ * never twice into a take, and the AudioContext resumed inside the click. Then switches between
+ * inputs that wait for the AudioContext to resume, and what may happen in that wait.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MONITOR_RELEASE_MS } from '#lib/audio/monitor.js';
@@ -188,5 +189,105 @@ describe('Monitor', () => {
 		const speakers = await setup([S1_INPUT, SPEAKERS_OUTPUT]);
 		await speakers.audioStore.start();
 		expect(speakers.audioStore.outputIsS1).toBe(false);
+	});
+});
+
+/**
+ * A switch connects the new input, then waits for the AudioContext when it's suspended. Whatever
+ * comes during that wait (a newer switch, a click on Monitor, Stop, an unplug), Monitor plays
+ * only the S-1, and the store ends up describing the input that's really connected.
+ */
+describe('switching inputs while the AudioContext resumes', () => {
+	/** Lets pending promises settle (getUserMedia and the like); timers stay where they are. */
+	const settle = () => vi.advanceTimersByTimeAsync(0);
+
+	it.each(['browsers', 'spec'] as const)(
+		'never lets an older switch put the microphone on the speakers (%s timing)',
+		async (hold) => {
+			const { audioStore, media, graph } = await setup(undefined, 'true');
+			await audioStore.start();
+			await audioStore.selectDevice(MIC_INPUT.deviceId);
+			await vi.advanceTimersByTimeAsync(MONITOR_RELEASE_MS);
+			const { ctx, speakers } = graph();
+			ctx.state = 'suspended';
+			ctx.holdResumes = hold;
+
+			// Back to the S-1, which waits for the context…
+			const toS1 = audioStore.selectDevice(S1_INPUT.deviceId);
+			await settle();
+			// …and the microphone again before that switch is done.
+			const toMic = audioStore.selectDevice(MIC_INPUT.deviceId);
+			await settle();
+			ctx.settleResumes();
+			await Promise.all([toS1, toMic]);
+
+			expect(audioStore.deviceLabel).toBe(MIC_INPUT.label);
+			expect(audioStore.monitoring).toBe(false);
+			expect(speakers.inputs.size).toBe(0);
+			const open = media.streams.filter((stream) => !stream.track.stopped);
+			expect(open.map((stream) => stream.track.device)).toEqual([MIC_INPUT]);
+		}
+	);
+
+	it('plays only the input it names when Monitor is turned on mid-switch', async () => {
+		const { audioStore, graph } = await setup();
+		await audioStore.start();
+		const { ctx, speakers } = graph();
+		ctx.state = 'suspended';
+		ctx.holdResumes = 'browsers';
+
+		const toMic = audioStore.selectDevice(MIC_INPUT.deviceId);
+		await settle();
+		audioStore.setMonitor(true);
+		expect(audioStore.deviceLabel).toBe(MIC_INPUT.label);
+		expect(speakers.inputs.size).toBe(0);
+
+		ctx.settleResumes();
+		await toMic;
+		expect(audioStore.status).toBe('running');
+		expect(audioStore.monitoring).toBe(false);
+		expect(speakers.inputs.size).toBe(0);
+	});
+
+	it('stays stopped when Stop is pressed mid-switch', async () => {
+		const { audioStore, media, graph } = await setup(undefined, 'true');
+		await audioStore.start();
+		const { ctx, speakers } = graph();
+		ctx.state = 'suspended';
+		ctx.holdResumes = 'browsers';
+
+		const toMic = audioStore.selectDevice(MIC_INPUT.deviceId);
+		await settle();
+		audioStore.stop(); // closing the context rejects the resume the switch waits for
+		await toMic;
+		expect(audioStore.status).toBe('idle');
+		expect(audioStore.message).toBe('');
+		expect(audioStore.deviceLabel).toBe('');
+		expect(speakers.inputs.size).toBe(0);
+		expect(media.streams.every((stream) => stream.track.stopped)).toBe(true);
+	});
+
+	it('stays disconnected when the S-1 is unplugged mid-switch, and plays when it’s back', async () => {
+		const { audioStore, media, graph } = await setup(undefined, 'true');
+		await audioStore.start();
+		await audioStore.selectDevice(MIC_INPUT.deviceId);
+		await vi.advanceTimersByTimeAsync(MONITOR_RELEASE_MS);
+		const { ctx } = graph();
+		ctx.state = 'suspended';
+		ctx.holdResumes = 'browsers';
+
+		const toS1 = audioStore.selectDevice(S1_INPUT.deviceId);
+		await settle();
+		media.streams.at(-1)!.track.end();
+		ctx.settleResumes();
+		await toS1;
+		expect(audioStore.status).toBe('disconnected');
+		expect(graph().speakers.inputs.size).toBe(0);
+
+		await media.change();
+		const { input, speakers } = graph();
+		expect(audioStore.status).toBe('running');
+		expect(audioStore.deviceLabel).toBe(S1_INPUT.label);
+		expect(reaches(input!, speakers)).toBe(true);
 	});
 });
