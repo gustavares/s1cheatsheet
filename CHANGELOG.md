@@ -6,6 +6,21 @@ Every merge to `main` deploys the site, so every merge that changes more than do
 
 Dates are the day a release reached the site, in UTC. Releases before 0.13.0 were numbered afterwards, one per deploy in the git history.
 
+## [0.14.0] - 2026-12-04 - Monitor the S-1
+
+Hear the S-1 through your computer while you use the cheat sheet: turn on **Monitor** next to the Visualizer's audio input. ([#15](https://github.com/gustavares/s1cheatsheet/pull/15))
+
+### Added
+
+- **Monitor** next to the Visualizer's audio input plays the S-1's USB audio through your computer's speakers or headphones, straight from the input with nothing added in between. Wired headphones or speakers keep the delay short; Bluetooth adds one you can hear.
+- Monitor starts off, so you don't hear the S-1 twice, a little late, when you already listen on its PHONES or MIX OUT. Your browser remembers whether you left it on.
+- Monitor only plays an input named S-1. If the Visualizer falls back to another input, such as your computer's microphone, Monitor waits instead of feeding it back into your speakers. Your jam takes stay the same either way: the recorder records the S-1 once, never what Monitor plays.
+- In Chrome and Edge, a note when your computer's sound output is the S-1 itself, where Monitor would play the S-1 a second time.
+
+### Changed
+
+- On phones, the audio input's picker, Monitor and Stop wrap onto a line of their own, so the input's name stays readable.
+
 ## [0.13.0] - 2026-12-02 - What's new page
 
 The version pill in the header now shows the cheat sheet's own version and opens this release log. ([#14](https://github.com/gustavares/s1cheatsheet/pull/14), closes [#13](https://github.com/gustavares/s1cheatsheet/issues/13))

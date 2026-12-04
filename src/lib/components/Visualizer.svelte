@@ -3,7 +3,7 @@
 	 * @file Visualizer.svelte
 	 * @description The S-1 visualizer suite, a bench instrument with four sections:
 	 * - Audio: oscilloscope, spectrum (optionally with the filter curve), spectrogram, harmonics,
-	 *   measured from the input (`audioStore`: opt-in, analysers only, never to the speakers);
+	 *   measured from the input (`audioStore`: opt-in; to the speakers only with Monitor on);
 	 * - Synth: oscillator, filter, envelope and LFO, drawn from the S-1's CC values (`synthStore`),
 	 *   with the audio laid over them when it runs;
 	 * - Routing: signal flow and effects (stereo measured from the input);

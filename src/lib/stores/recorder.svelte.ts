@@ -1,9 +1,10 @@
 /**
  * @file recorder.svelte.ts
  * @description Jam recorder: records the Visualizer's input (the S-1 over USB, browser processing
- * off) through the audio store's capture tap, which is never routed to the speakers. Takes are
- * encoded as 24-bit WAV and kept in IndexedDB with the sound that was loaded at the time.
- * Recording keeps going while you switch Studio tabs.
+ * off) through the audio store's capture tap, which is never routed to the speakers. Monitor
+ * doesn't change what's recorded: it's a separate branch off the input. Takes are encoded as
+ * 24-bit WAV and kept in IndexedDB with the sound that was loaded at the time. Recording keeps
+ * going while you switch Studio tabs.
  */
 import { cleanValues } from '#lib/patches.js';
 import type { AudioCapture } from '#lib/audio/capture.js';

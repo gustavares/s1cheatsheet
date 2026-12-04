@@ -3,9 +3,19 @@
 	 * @file SourceStrip.svelte
 	 * @description Where the Visualizer's data comes from right now: the audio input (measured),
 	 * the S-1's MIDI (its knob values and notes), or Preview (the page's stand-in voice). Each can
-	 * be started or stopped here, and the views work with any one of them.
+	 * be started or stopped here, and the views work with any one of them. Monitor, next to the
+	 * input, plays the S-1 through this computer's speakers or headphones (off by default).
 	 */
-	import { Cable, Mic, MicOff, Sparkles, Volume2, VolumeX } from '@lucide/svelte';
+	import {
+		Cable,
+		HeadphoneOff,
+		Headphones,
+		Mic,
+		MicOff,
+		Sparkles,
+		Volume2,
+		VolumeX
+	} from '@lucide/svelte';
 	import { audioStore } from '#lib/stores/audio.svelte.js';
 	import { midiStore } from '#lib/stores/midi.svelte.js';
 	import { previewStore } from '#lib/stores/preview.svelte.js';
@@ -40,6 +50,18 @@
 				return 'error';
 		}
 	});
+	/** Monitor is on but silent: the running input isn't the S-1. */
+	const monitorHeld = $derived(audioRunning && audioStore.monitor && !audioStore.s1Selected);
+	const monitorNote = $derived.by(() => {
+		if (!audioRunning || !audioStore.monitor) return '';
+		if (!audioStore.s1Selected) {
+			return `Monitor only plays an input named S-1, so “${audioStore.deviceLabel || 'this input'}” stays silent: a microphone would feed back into your speakers.`;
+		}
+		if (audioStore.outputIsS1) {
+			return 'This computer’s sound goes out through the S-1 itself, so Monitor plays the S-1 twice in its PHONES and MIX OUT, the second time a little late. Choose other speakers or headphones as the computer’s sound output, or turn Monitor off.';
+		}
+		return '';
+	});
 	const midiOn = $derived(midiStore.status === 'connected');
 	const midiText = $derived(
 		!midiOn
@@ -63,7 +85,7 @@
 </script>
 
 <div class="src" class:src--preview={previewStore.on}>
-	<div class="src__item" class:src__item--live={audioRunning && !previewStore.on}>
+	<div class="src__item src__item--audio" class:src__item--live={audioRunning && !previewStore.on}>
 		<span class="src__dot src__dot--audio" aria-hidden="true"></span>
 		<span class="src__name">Audio</span>
 		<span class="src__text" title={audioStore.message || audioText}>{audioText}</span>
@@ -87,6 +109,24 @@
 					</select>
 				</label>
 			{/if}
+			<button
+				type="button"
+				class="src__btn"
+				class:src__btn--monitor={audioStore.monitoring}
+				class:src__btn--held={monitorHeld}
+				aria-pressed={audioStore.monitor}
+				onclick={() => audioStore.setMonitor(!audioStore.monitor)}
+				title={audioStore.monitor
+					? 'Monitor is on: the S-1 plays through this computer. Turn it off when you listen on the S-1’s PHONES or MIX OUT.'
+					: 'Hear the S-1 through this computer’s speakers or headphones (Bluetooth ones add a delay you can hear). Leave it off when you listen on the S-1’s PHONES or MIX OUT, or you’ll hear it twice, a little late.'}
+			>
+				{#if audioStore.monitor}
+					<Headphones size={13} />
+				{:else}
+					<HeadphoneOff size={13} />
+				{/if}
+				<span>Monitor</span>
+			</button>
 			<button type="button" class="src__btn" onclick={stopAudio} title="Stop the audio input">
 				<MicOff size={13} /><span>Stop</span>
 			</button>
@@ -146,6 +186,9 @@
 	{#if previewStore.message}
 		<p class="src__msg" role="status">{previewStore.message}</p>
 	{/if}
+	{#if monitorNote}
+		<p class="src__msg" role="status">{monitorNote}</p>
+	{/if}
 </div>
 
 <style>
@@ -165,6 +208,11 @@
 		gap: 0.35rem;
 		min-inline-size: 0;
 		max-inline-size: 100%;
+	}
+
+	/* Picker, Monitor and Stop drop to a second line on phones rather than overflow. */
+	.src__item--audio {
+		flex-wrap: wrap;
 	}
 
 	.src__item--end {
@@ -252,6 +300,20 @@
 		color: #1c1300;
 		background: #fbbf24;
 		border-color: #fbbf24;
+	}
+
+	/* Monitor playing: lit like the input's dot, since the S-1 is coming out of the speakers. */
+	.src__btn--monitor,
+	.src__btn--monitor:hover {
+		color: #052e16;
+		background: #4ade80;
+		border-color: #4ade80;
+	}
+
+	/* Monitor on but silent (the input isn't the S-1): the note below says why. */
+	.src__btn--held {
+		color: #fcd34d;
+		border-color: rgba(251, 191, 36, 0.6);
 	}
 
 	.src__msg {

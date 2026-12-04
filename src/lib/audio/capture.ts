@@ -2,7 +2,8 @@
  * @file capture.ts
  * @description Raw recording of an audio input with an AudioWorklet "tap": every sample of every
  * channel, unprocessed, posted to the main thread in blocks. The tap has no outputs, so it is
- * never connected to the speakers. Used by the drills (exact loudness curves) and the jam
+ * never connected to the speakers. Monitor (monitor.ts) is a separate branch off the same input,
+ * so what it plays never reaches a tap. Used by the drills (exact loudness curves) and the jam
  * recorder.
  */
 

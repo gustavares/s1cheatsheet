@@ -149,8 +149,9 @@
 		<h3 id="rec-title">Jam recorder</h3>
 		<p>
 			Record the S-1 straight from the Visualizer’s input (its USB audio, with browser processing
-			off), then play it back or download a 24-bit WAV for Ableton. The input itself is never sent
-			to your speakers.
+			off), then play it back or download a 24-bit WAV for Ableton. To hear the S-1 through this
+			computer while you jam, turn on <strong>Monitor</strong> next to the Visualizer’s audio input: it
+			doesn’t change what’s recorded.
 		</p>
 	</header>
 
