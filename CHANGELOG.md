@@ -8,7 +8,7 @@ Dates are the day a release reached the site, in UTC. Releases before 0.13.0 wer
 
 ## [0.14.0] - 2026-12-04 - Monitor the S-1
 
-Hear the S-1 through your computer while you use the cheat sheet: turn on **Monitor** next to the Visualizer's audio input.
+Hear the S-1 through your computer while you use the cheat sheet: turn on **Monitor** next to the Visualizer's audio input. ([#15](https://github.com/gustavares/s1cheatsheet/pull/15))
 
 ### Added
 
